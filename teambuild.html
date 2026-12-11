@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎄 MiTAC SITC 聖誕狂歡 Team Build 闖關計分系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+        .fade-in { animation: fadeIn 0.35s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        /* 聖誕節飄雪動畫 */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: #fff;
+            user-select: none;
+            pointer-events: none;
+            z-index: 50;
+            animation: fall linear infinite;
+            opacity: 0.75;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-10vh) translateX(0) rotate(0deg); }
+            100% { transform: translateY(110vh) translateX(20px) rotate(360deg); }
+        }
+        /* 聖誕彩燈邊框 */
+        .xmas-glow {
+            box-shadow: 0 0 24px rgba(234, 179, 8, 0.18), inset 0 0 14px rgba(220, 38, 38, 0.12);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-[#0b1d13] via-[#0f2419] to-[#08120c] text-slate-100 min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <!-- 飄雪容器 -->
+    <div id="snow-container" aria-hidden="true"></div>
+
+    <!-- 頂部導覽列 (最大化寬度) -->
+    <header id="main-header" class="bg-[#132a1e]/95 backdrop-blur border-b-2 border-amber-500/40 sticky top-0 z-40 shadow-lg">
+        <div class="w-full max-w-[1920px] mx-auto px-4 md:px-8 py-3.5 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-red-600 to-red-700 border border-amber-400 text-amber-300 flex items-center justify-center font-black text-2xl shadow-md">
+                    🎄
+                </div>
+                <div>
+                    <h1 class="text-lg md:text-2xl font-extrabold tracking-wide text-amber-300 leading-tight">
+                        MiTAC SITC 聖誕 Team Build
+                    </h1>
+                    <p class="text-xs md:text-sm text-emerald-200/85">12 隊 ‧ 破冰＋6 關 ‧ 聖誕星等差放大紅利制</p>
+                </div>
+            </div>
+
+            <nav class="flex flex-wrap items-center gap-2.5">
+                <button onclick="switchTab('board')" id="tab-board" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow">
+                    🏆 大螢幕戰況
+                </button>
+                <button onclick="switchTab('intro')" id="tab-intro" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
+                    🎅 關卡介紹
+                </button>
+                <button onclick="switchTab('station')" id="tab-station" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
+                    🎮 關主登錄台
+                </button>
+                <button onclick="switchTab('settings')" id="tab-settings" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
+                    ⚙️ 設定與測試
+                </button>
+                <button onclick="toggleFullscreen()" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold bg-red-900/70 text-red-100 hover:bg-red-800 border border-red-700/50" title="全螢幕切換">
+                    ⛶ 全螢幕
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 主內容區 (最大化視野) -->
+    <main class="flex-1 w-full max-w-[1920px] mx-auto px-4 md:px-8 py-6 relative z-10">
+
+        <!-- ==================== 1. 大螢幕戰況看板 ==================== -->
+        <section id="view-board" class="space-y-6 fade-in">
+            <!-- 狀態列 -->
+            <div class="flex flex-wrap justify-between items-center gap-3 bg-[#12281c]/90 border border-emerald-800/60 px-5 py-3.5 rounded-2xl shadow">
+                <div class="flex items-center gap-2.5 text-sm md:text-base text-emerald-100">
+                    <span id="sync-dot" class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="sync-status" class="font-bold">本地即時同步模式</span>
+                    <span class="text-emerald-700">|</span>
+                    <span id="last-update">最後更新：--:--:--</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-sm md:text-base">
+                    <span class="bg-red-950/80 border border-red-700/50 text-amber-300 px-3.5 py-1.5 rounded-xl font-bold">
+                        ⭐ 聖誕星積分：30 / 26 / 22 / 18 / 16 / 14 / 12 / 10 / 8 / 6 / 4 / 2
+                    </span>
+                    <button onclick="syncFromCloud(true)" class="bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-xl font-bold transition">↻ 立即更新</button>
+                </div>
+            </div>
+
+            <!-- Top 3 榮譽榜 -->
+            <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <!-- JS 動態生成 -->
+            </div>
+
+            <!-- 12 隊完整戰績表 -->
+            <div class="bg-[#102318]/95 border border-emerald-800/60 rounded-2xl overflow-hidden shadow-2xl xmas-glow">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-emerald-900/80 text-base md:text-lg">
+                        <thead class="bg-[#0a1810] text-amber-300/95 text-sm md:text-base uppercase">
+                            <tr>
+                                <th class="px-4 py-4 text-center font-bold">名次</th>
+                                <th class="px-4 py-4 text-left font-bold">隊伍 / 創意隊名</th>
+                                <th class="px-3 py-4 text-center font-bold">❄️ 破冰任務</th>
+                                <th class="px-3 py-4 text-center font-bold">1.翻杯子</th>
+                                <th class="px-3 py-4 text-center font-bold">2.乒乓球</th>
+                                <th class="px-3 py-4 text-center font-bold">3.Kahoot</th>
+                                <th class="px-3 py-4 text-center font-bold">4.撲克牌</th>
+                                <th class="px-3 py-4 text-center font-bold">5.棉花糖樹</th>
+                                <th class="px-3 py-4 text-center font-bold">6.畫蛇添足</th>
+                                <th class="px-5 py-4 text-center font-extrabold text-amber-400">總聖誕星</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body" class="divide-y divide-emerald-900/50">
+                            <!-- JS 動態生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. 關卡介紹與參考影片 (點選切換) ==================== -->
+        <section id="view-intro" class="hidden space-y-6 fade-in">
+            <!-- 共同任務提醒橫幅 -->
+            <div class="bg-gradient-to-r from-red-900/60 via-[#152e20] to-emerald-900/60 border border-amber-500/40 p-5 rounded-2xl flex flex-wrap justify-between items-center gap-4 shadow-lg">
+                <div>
+                    <h2 class="text-xl md:text-2xl font-black text-amber-300 flex items-center gap-2">🎅 聖誕闖關任務說明與示範影片</h2>
+                    <p class="text-sm md:text-base text-emerald-100/95 mt-1">
+                        📸 <strong>共同必做任務：</strong>每關開始前或結束後，全隊需拍攝<strong>「一張團體照（含借位拍照及立體聖誕樹）」</strong>才算完成該關挑戰！
+                    </p>
+                </div>
+                <span class="text-sm md:text-base bg-amber-400/20 text-amber-300 border border-amber-400/40 px-4 py-2 rounded-xl font-bold">
+                    ⏱️ 每關標準節奏：講解 2 分 ＋ 遊戲 6 分 ＋ 結算 2 分
+                </span>
+            </div>
+
+            <!-- 關卡選擇按鈕列 -->
+            <div id="intro-selector-bar" class="flex flex-wrap gap-2.5 bg-[#12281c]/90 border border-emerald-800/70 p-3.5 rounded-2xl shadow">
+                <!-- JS 動態生成 7 個關卡按鈕 -->
+            </div>
+
+            <!-- 單一關卡詳細內容與大螢幕影片區 -->
+            <div id="intro-detail-container" class="bg-[#12281c]/95 border border-emerald-800/70 rounded-2xl p-6 md:p-8 shadow-2xl xmas-glow">
+                <!-- JS 動態生成當前選中關卡 -->
+            </div>
+        </section>
+
+        <!-- ==================== 3. 關主登錄台 ==================== -->
+        <section id="view-station" class="hidden space-y-6 fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- 左側：關卡與隊伍選擇 + 計時器 -->
+                <div class="lg:col-span-5 space-y-5">
+                    <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 rounded-2xl space-y-4 shadow-lg">
+                        <h2 class="text-lg md:text-xl font-extrabold text-amber-400 flex items-center gap-2">🎯 關主操作設定</h2>
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">選擇負責關卡</label>
+                            <select id="select-station" onchange="onStationChange()" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base font-bold text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                                <option value="ice">❄️ 破冰任務：報到與創意隊名</option>
+                                <option value="s1">🥤 第 1 關：【翻轉未來】翻杯子 Flip Cup</option>
+                                <option value="s2">🏓 第 2 關：【思考大躍進】彈跳乒乓球</option>
+                                <option value="s3">📱 第 3 關：【冷知識，宅知道】Kahoot! 問答</option>
+                                <option value="s4">🃏 第 4 關：【撲撲高升】撲克牌 2 層金字塔</option>
+                                <option value="s5">🎄 第 5 關：【棉花糖的挑戰】義大利麵聖誕樹</option>
+                                <option value="s6">🎨 第 6 關：【畫蛇添足】畫畫接力猜題</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">選擇挑戰隊伍</label>
+                            <select id="select-team" onchange="loadTeamStationData()" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base font-bold text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                                <!-- JS 動態生成 1~12 隊 -->
+                            </select>
+                        </div>
+                        <div id="station-rule-box" class="bg-[#09150e] border border-emerald-800/60 rounded-xl p-4 text-sm text-emerald-100 leading-relaxed">
+                            <!-- 動態顯示規則 -->
+                        </div>
+                    </div>
+
+                    <!-- 內建計時器 -->
+                    <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 rounded-2xl space-y-4 shadow-lg">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <h3 class="text-base font-extrabold text-white">⏱️ 關卡計時器</h3>
+                            <div class="flex gap-1 bg-[#09150e] p-1 rounded-lg text-xs md:text-sm">
+                                <button onclick="setTimerMode('stopwatch')" id="btn-mode-sw" class="px-3 py-1.5 rounded-md font-bold bg-amber-400 text-slate-950">正數碼表</button>
+                                <button onclick="setTimerMode('countdown6')" id="btn-mode-cd6" class="px-3 py-1.5 rounded-md font-bold text-emerald-200 hover:text-white">6分倒數</button>
+                                <button onclick="setTimerMode('countdown10')" id="btn-mode-cd10" class="px-3 py-1.5 rounded-md font-bold text-emerald-200 hover:text-white">10分倒數</button>
+                            </div>
+                        </div>
+
+                        <div id="timer-display" class="text-6xl font-black text-center tabular-nums tracking-wider py-4 bg-[#09150e] rounded-xl border border-emerald-800/80 text-amber-400">
+                            00:00.0
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <button onclick="startTimer()" id="btn-timer-start" class="bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl font-bold text-base transition">▶ 開始</button>
+                            <button onclick="pauseTimer()" class="bg-amber-600 hover:bg-amber-500 text-white py-3 rounded-xl font-bold text-base transition">⏸ 暫停</button>
+                            <button onclick="resetTimer()" class="bg-slate-700 hover:bg-slate-600 text-white py-3 rounded-xl font-bold text-base transition">↺ 歸零</button>
+                        </div>
+
+                        <!-- 第5關專屬：5秒站立測試快捷鈕 -->
+                        <div id="stand-test-box" class="hidden pt-2 border-t border-emerald-800/60">
+                            <button onclick="start5SecTest()" id="btn-5sec" class="w-full bg-red-600 hover:bg-red-500 text-white py-3 rounded-xl font-bold text-sm md:text-base transition shadow">
+                                ⏳ 啟動「獨立站立 5 秒」倒數測試
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：動態成績登錄表單 -->
+                <div class="lg:col-span-7 bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl flex flex-col justify-between shadow-lg">
+                    <div id="station-form-container" class="space-y-6">
+                        <!-- JS 依關卡動態渲染輸入介面 -->
+                    </div>
+
+                    <div class="pt-6 mt-6 border-t border-emerald-800/60 flex flex-wrap justify-between items-center gap-3">
+                        <span id="form-feedback" class="text-sm md:text-base font-bold text-emerald-400"></span>
+                        <button onclick="submitStationScore()" id="btn-submit-score" class="w-full sm:w-auto bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 px-8 py-3.5 rounded-xl font-extrabold text-base transition shadow-lg active:scale-95">
+                            🎁 儲存並上傳聖誕星成績
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==================== 4. 設定與測試 ==================== -->
+        <section id="view-settings" class="hidden max-w-4xl mx-auto space-y-6 fade-in">
+            <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl space-y-4 shadow-lg">
+                <h2 class="text-xl font-extrabold text-amber-400">☁️ 雲端同步設定 (Google Apps Script)</h2>
+                <p class="text-sm md:text-base text-emerald-100/85 leading-relaxed">
+                    若需讓各實驗室筆電與大螢幕即時跨裝置同步，請將 Google Apps Script 部署為網頁應用程式，並將 URL 貼於下方。若留空則僅使用本機瀏覽器儲存（單機測試模式）。
+                </p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="input-gas-url" placeholder="https://script.google.com/macros/s/....../exec" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                    <button onclick="saveGasUrl()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-6 py-3 rounded-xl font-extrabold text-base transition">儲存</button>
+                </div>
+            </div>
+
+            <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl space-y-4 shadow-lg">
+                <h2 class="text-xl font-extrabold text-white">🧪 賽前模擬與資料管理</h2>
+                <div class="flex flex-wrap gap-4">
+                    <button onclick="generateDemoData()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
+                        🎲 一鍵產生 12 隊模擬成績
+                    </button>
+                    <button onclick="clearAllData()" class="bg-red-600 hover:bg-red-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
+                        🗑️ 清空所有戰績資料
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // 0. 聖誕雪花特效
+        // ==========================================
+        function createSnowflakes() {
+            const container = document.getElementById('snow-container');
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 25; i++) {
+                const el = document.createElement('div');
+                el.className = 'snowflake';
+                el.textContent = flakes[Math.floor(Math.random() * flakes.length)];
+                el.style.left = Math.random() * 100 + 'vw';
+                el.style.fontSize = (Math.random() * 12 + 10) + 'px';
+                el.style.animationDuration = (Math.random() * 8 + 7) + 's';
+                el.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(el);
+            }
+        }
+
+        // ==========================================
+        // 1. 系統設定與方案 B 積分表
+        // ==========================================
+        const RANK_POINTS_B = [30, 26, 22, 18, 16, 14, 12, 10, 8, 6, 4, 2];
+        const STORAGE_KEY = 'mitac_tb_xmas_data';
+        const GAS_URL_KEY = 'mitac_tb_xmas_gas_url';
+
+        const STATION_META = {
+            ice: {
+                icon: '❄️',
+                shortName: '破冰任務',
+                name: '破冰任務：報到與創意隊名',
+                timeInfo: '14:00 前完成',
+                videoFile: 'video_ice.mp4',
+                rule: '全員到齊後開始計時，限時完成三件事：<br>1.想好創意隊名。<br>2.設計簡短有氣勢的隊呼。<br>3.找出全隊 3 個非外觀/性別共同點。<br>依花費時間最短排名計分。',
+                scoring: '依完成花費時間（越短越好）排名給予聖誕星。'
+            },
+            s1: {
+                icon: '🥤',
+                shortName: '1. 翻杯子',
+                name: '第 1 關：【翻轉未來】翻杯子 Flip Cup',
+                timeInfo: '講解2分 / 遊戲6分 / 結算2分',
+                videoFile: 'video_s1.mp4',
+                rule: '遊戲時間 6 分鐘不間斷進行。<br>全隊排成一列，每人面前放一個杯口朝下的杯子。<br>每個人只能翻 3 次，3 次後換下一位。<br>有翻成功則累積一顆聖誕星！',
+                scoring: '統計 6 分鐘內成功翻正的總數量，數量越多排名越高。'
+            },
+            s2: {
+                icon: '🏓',
+                shortName: '2. 乒乓球',
+                name: '第 2 關：【思考大躍進】彈跳乒乓球',
+                timeInfo: '講解2分 / 遊戲6分 / 結算2分',
+                videoFile: 'video_s2.mp4',
+                rule: '桌上放置數個杯子（依距離遠近設定不同分數）。<br>輪流將乒乓球彈地一次後進杯（不可直接空拋）。<br>每人固定 3 顆球，全隊輪完。',
+                scoring: '計算 6 分鐘內「進杯對應總分」，總分越高者優勝。'
+            },
+            s3: {
+                icon: '📱',
+                shortName: '3. Kahoot',
+                name: '第 3 關：【冷知識，宅知道】Kahoot! 機智問答',
+                timeInfo: '講解3分 / 遊戲6分 / 結算1分',
+                videoFile: 'video_s3.mp4',
+                rule: '全隊依序上場答題！<br>總共 18 道題目。<br>每題作答限時 20 秒，總計約 6 分鐘結束。',
+                scoring: '取「同隊最高分」那位隊員的成績作為該隊本關成績排名。'
+            },
+            s4: {
+                icon: '🃏',
+                shortName: '4. 撲克牌',
+                name: '第 4 關：【撲撲高升】撲克牌單人 2 層金字塔',
+                timeInfo: '講解2分 / 遊戲6分 / 結算2分',
+                videoFile: 'video_s4.mp4',
+                rule: '單人疊 2 層撲克牌金字塔。<br>底層 2 個三角、頂層 1 個，共需 7 張牌。<br>全隊一次五位上場，輪流挑戰。<br>限時 6 分鐘內記錄成功完成的數量。',
+                scoring: '記錄 6 分鐘內完成 2 層金字塔的總數量，數量越多者優勝。'
+            },
+            s5: {
+                icon: '🎄',
+                shortName: '5. 棉花糖樹',
+                name: '第 5 關：【棉花糖的挑戰】義大利麵聖誕樹',
+                timeInfo: '講解2分 / 遊戲6分 / 結算2分',
+                videoFile: 'video_s5.mp4',
+                rule: '使用義大利麵、紙黏土、紙膠帶與棉花糖一顆。<br>限時 6 分鐘製作，時間到雙手離開。<br>作品必須獨立站立至少 5 秒不倒塌。',
+                scoring: '測量桌面到頂端棉花糖垂直高度（公分），倒塌記為 0 cm。'
+            },
+            s6: {
+                icon: '🎨',
+                shortName: '6. 畫蛇添足',
+                name: '第 6 關：【畫蛇添足】畫畫接力猜題',
+                timeInfo: '講解2分 / 遊戲6分 / 結算2分',
+                videoFile: 'video_s6.mp4',
+                rule: '全隊排成一列背對背。<br>第 1 人看題目畫 5 秒後給第 2 人接著畫 5 秒。<br>依序傳遞，最後一人負責猜出正確答案。<br>6 分鐘內約可玩 3~5 題。',
+                scoring: '記錄 6 分鐘內總共猜對幾題，題數越多者優勝。'
+            }
+        };
+
+        function createInitialData() {
+            const teams = {};
+            for (let i = 1; i <= 12; i++) {
+                teams[i] = {
+                    id: i,
+                    name: `第 ${i} 小隊`,
+                    slogan: '',
+                    ice: null,
+                    s1: null,
+                    s2: null,
+                    s3: null,
+                    s4: null,
+                    s5: null,
+                    s6: null
+                };
+            }
+            return teams;
+        }
+
+        let appData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || createInitialData();
+        let gasUrl = localStorage.getItem(GAS_URL_KEY) || '';
+        let currentIntroStage = 'ice';
+
+        // ==========================================
+        // 2. 分頁切換與全螢幕
+        // ==========================================
+        function switchTab(tab) {
+            ['board', 'intro', 'station', 'settings'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = 'px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50';
+            });
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tab}`);
+            activeBtn.className = 'px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow';
+
+            if (tab === 'board') renderLeaderboard();
+            if (tab === 'intro') renderIntroSection();
+            if (tab === 'station') onStationChange();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // ==========================================
+        // 3. 關卡介紹頁面渲染 (選擇關卡後顯示)
+        // ==========================================
+        function selectIntroStage(stageKey) {
+            currentIntroStage = stageKey;
+            renderIntroSection();
+        }
+
+        function renderIntroSection() {
+            // 1. 渲染上方關卡選擇按鈕
+            const selectorBar = document.getElementById('intro-selector-bar');
+            selectorBar.innerHTML = Object.entries(STATION_META).map(([key, meta]) => {
+                const isActive = key === currentIntroStage;
+                const cls = isActive
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow-lg scale-[1.02]'
+                    : 'bg-[#09150e] text-emerald-100 hover:bg-emerald-900/80 border border-emerald-800/70';
+                return `
+                    <button onclick="selectIntroStage('${key}')" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-extrabold transition flex items-center gap-2 ${cls}">
+                        <span>${meta.icon}</span>
+                        <span>${meta.shortName}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // 2. 渲染當前選中關卡的詳細內容與影片 (左右雙欄最大化視野)
+            const meta = STATION_META[currentIntroStage];
+            const detailContainer = document.getElementById('intro-detail-container');
+            detailContainer.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center fade-in">
+                    <!-- 左側：關卡說明與計分 -->
+                    <div class="lg:col-span-5 space-y-5">
+                        <div class="inline-block text-sm md:text-base bg-red-900/80 text-red-100 border border-red-700/60 px-3.5 py-1.5 rounded-xl font-bold">
+                            ⏱️ ${meta.timeInfo}
+                        </div>
+                        <h3 class="text-2xl md:text-3xl font-black text-amber-300 leading-snug flex items-center gap-3">
+                            <span>${meta.icon}</span>
+                            <span>${meta.name}</span>
+                        </h3>
+                        <div class="bg-[#09150e] border border-emerald-800/70 rounded-2xl p-5 space-y-3">
+                            <div class="text-sm font-bold text-emerald-400 uppercase tracking-wider">📖 遊戲玩法說明</div>
+                            <p class="text-2xl md:text-3xl font-bold text-emerald-50 leading-relaxed">${meta.rule}</p>
+                        </div>
+                        <div class="bg-amber-500/10 border border-amber-400/40 rounded-2xl p-5 space-y-2">
+                            <div class="text-sm font-bold text-amber-300 uppercase tracking-wider">🏆 計分與排名規則</div>
+                            <p class="text-base md:text-lg text-amber-100 leading-relaxed">${meta.scoring}</p>
+                        </div>
+                    </div>
+
+                    <!-- 右側：大尺寸示範影片播放器 -->
+                    <div class="lg:col-span-7 space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-base md:text-lg font-extrabold text-emerald-300">🎬 關卡示範影片</span>
+                            <span class="text-xs md:text-sm text-slate-400 font-mono">檔案路徑：./${meta.videoFile}</span>
+                        </div>
+                        <div class="relative rounded-2xl overflow-hidden bg-black/70 border-2 border-emerald-800/70 aspect-video flex items-center justify-center shadow-2xl">
+                            <video key="${meta.videoFile}" src="./${meta.videoFile}" controls preload="metadata" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                            </video>
+                            <div class="hidden flex-col items-center justify-center text-center p-6 text-slate-300">
+                                <span class="text-5xl mb-3">🎞️</span>
+                                <span class="text-lg font-bold text-amber-300">示範影片準備中</span>
+                                <span class="text-sm md:text-base mt-2 text-emerald-100/80">
+                                    請將 <code class="bg-emerald-950 px-2 py-1 rounded text-amber-300 font-mono">${meta.videoFile}</code> 放入與網頁相同的資料夾即可播放
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 4. 計時器邏輯
+        // ==========================================
+        let timerMode = 'stopwatch'; // 'stopwatch' | 'countdown6' | 'countdown10'
+        let timerRunning = false;
+        let elapsedMs = 0;
+        let lastTick = 0;
+        let timerInterval = null;
+
+        function getMaxMs() {
+            if (timerMode === 'countdown6') return 360000;
+            return 600000;
+        }
+
+        function formatMs(ms) {
+            const totalSec = Math.max(0, ms / 1000);
+            const m = Math.floor(totalSec / 60);
+            const s = Math.floor(totalSec % 60);
+            const d = Math.floor((totalSec * 10) % 10);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${d}`;
+        }
+
+        function formatSecDisplay(sec) {
+            if (sec == null) return '-';
+            const m = Math.floor(sec / 60);
+            const s = (sec % 60).toFixed(1);
+            return `${String(m).padStart(2, '0')}:${s.padStart(4, '0')}`;
+        }
+
+        function setTimerMode(mode) {
+            pauseTimer();
+            timerMode = mode;
+            elapsedMs = 0;
+            const activeCls = 'px-3 py-1.5 rounded-md font-bold bg-amber-400 text-slate-950';
+            const idleCls = 'px-3 py-1.5 rounded-md font-bold text-emerald-200 hover:text-white';
+            document.getElementById('btn-mode-sw').className = mode === 'stopwatch' ? activeCls : idleCls;
+            document.getElementById('btn-mode-cd6').className = mode === 'countdown6' ? activeCls : idleCls;
+            document.getElementById('btn-mode-cd10').className = mode === 'countdown10' ? activeCls : idleCls;
+            updateTimerDisplay();
+        }
+
+        function updateTimerDisplay() {
+            const max = getMaxMs();
+            const displayMs = timerMode === 'stopwatch' ? elapsedMs : Math.max(0, max - elapsedMs);
+            document.getElementById('timer-display').textContent = formatMs(displayMs);
+        }
+
+        function startTimer() {
+            if (timerRunning) return;
+            timerRunning = true;
+            lastTick = Date.now();
+            const max = getMaxMs();
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                elapsedMs += (now - lastTick);
+                lastTick = now;
+                if (elapsedMs >= max) {
+                    elapsedMs = max;
+                    pauseTimer();
+                }
+                updateTimerDisplay();
+            }, 50);
+        }
+
+        function pauseTimer() {
+            timerRunning = false;
+            clearInterval(timerInterval);
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            elapsedMs = 0;
+            updateTimerDisplay();
+        }
+
+        function applyTimerToInput(minId, secId) {
+            const secTotal = Number((elapsedMs / 1000).toFixed(1));
+            document.getElementById(minId).value = Math.floor(secTotal / 60);
+            document.getElementById(secId).value = (secTotal % 60).toFixed(1);
+        }
+
+        function start5SecTest() {
+            const btn = document.getElementById('btn-5sec');
+            let left = 5;
+            btn.disabled = true;
+            btn.textContent = `⏳ 站立測試中... ${left} 秒`;
+            const iv = setInterval(() => {
+                left--;
+                if (left > 0) {
+                    btn.textContent = `⏳ 站立測試中... ${left} 秒`;
+                } else {
+                    clearInterval(iv);
+                    btn.disabled = false;
+                    btn.textContent = '✅ 5 秒站立通過！(點此可重測)';
+                }
+            }, 1000);
+        }
+
+        // ==========================================
+        // 5. 關主登錄台動態介面
+        // ==========================================
+        function initTeamSelect() {
+            const sel = document.getElementById('select-team');
+            sel.innerHTML = '';
+            for (let i = 1; i <= 12; i++) {
+                const t = appData[i];
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = `第 ${i} 隊${t.name !== `第 ${i} 小隊` ? ` (${t.name})` : ''}`;
+                sel.appendChild(opt);
+            }
+        }
+
+        function onStationChange() {
+            const st = document.getElementById('select-station').value;
+            document.getElementById('station-rule-box').textContent = STATION_META[st].rule;
+            document.getElementById('stand-test-box').classList.toggle('hidden', st !== 's5');
+            loadTeamStationData();
+        }
+
+        function loadTeamStationData() {
+            const st = document.getElementById('select-station').value;
+            const teamId = document.getElementById('select-team').value;
+            const team = appData[teamId];
+            const container = document.getElementById('station-form-container');
+            document.getElementById('form-feedback').textContent = '';
+
+            let html = `
+                <div class="flex justify-between items-center border-b border-emerald-800/60 pb-4">
+                    <div>
+                        <span class="text-sm text-amber-400 font-bold">${STATION_META[st].icon} ${STATION_META[st].name}</span>
+                        <h3 class="text-2xl font-black text-white mt-1">第 ${teamId} 隊：${team.name}</h3>
+                    </div>
+                </div>
+            `;
+
+            if (st === 'ice') {
+                const d = team.ice || {};
+                const m = d.timeSec != null ? Math.floor(d.timeSec / 60) : '';
+                const s = d.timeSec != null ? (d.timeSec % 60).toFixed(1) : '';
+                html += `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">創意隊名</label>
+                            <input type="text" id="f-team-name" value="${team.name === `第 ${teamId} 小隊` ? '' : team.name}" placeholder="輸入創意隊名" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">團隊隊呼</label>
+                            <input type="text" id="f-team-slogan" value="${team.slogan || ''}" placeholder="輸入簡短隊呼" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                        </div>
+                    </div>
+                    <div class="bg-[#09150e] border border-emerald-800/60 p-4 rounded-xl space-y-2.5">
+                        <div class="text-sm font-bold text-emerald-200 mb-2">全隊 3 個非外觀/性別共同點檢核：</div>
+                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c1" ${d.c1 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 1 已確認</label>
+                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c2" ${d.c2 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 2 已確認</label>
+                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c3" ${d.c3 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 3 已確認</label>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-bold text-emerald-200">破冰花費時間 (分 : 秒)</label>
+                            <button type="button" onclick="applyTimerToInput('f-min','f-sec')" class="text-sm bg-emerald-900 hover:bg-emerald-800 text-amber-300 px-3 py-1.5 rounded-lg font-bold">⏱️ 帶入碼表時間</button>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <input type="number" id="f-min" min="0" max="30" value="${m}" placeholder="分" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold text-white">
+                            <span class="font-bold text-emerald-500 text-xl">:</span>
+                            <input type="number" id="f-sec" min="0" max="59.9" step="0.1" value="${s}" placeholder="秒" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold text-white">
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's1') {
+                const d = team.s1 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">6 分鐘內成功翻正累積數量 (聖誕星數)</label>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
+                            <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
+                            <button type="button" onclick="adjVal('f-count', 1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">+1</button>
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's2') {
+                const d = team.s2 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">6 分鐘內進杯累計總分</label>
+                        <input type="number" id="f-score" min="0" value="${d.score ?? 0}" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400 mb-4">
+                        <div class="grid grid-cols-4 gap-3">
+                            <button type="button" onclick="adjVal('f-score', 10)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+10</button>
+                            <button type="button" onclick="adjVal('f-score', 20)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+20</button>
+                            <button type="button" onclick="adjVal('f-score', 30)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+30</button>
+                            <button type="button" onclick="adjVal('f-score', -10)" class="bg-red-800 hover:bg-red-700 py-3 rounded-xl font-bold text-base">-10</button>
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's3') {
+                const d = team.s3 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">同隊最高分成績 (Kahoot 總分)</label>
+                        <input type="number" id="f-score" min="0" value="${d.score ?? ''}" placeholder="例如：8540" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-4 text-center font-mono text-3xl font-black text-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">該隊最高分隊員姓名 (備註)</label>
+                        <input type="text" id="f-mvp" value="${d.mvp || ''}" placeholder="選填" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                    </div>
+                `;
+            } else if (st === 's4' || st === 's6') {
+                const d = team[st] || {};
+                const label = st === 's4' ? '成功完成 2 層撲克牌金字塔數量' : '畫蛇添足猜對題數';
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">${label}</label>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
+                            <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
+                            <button type="button" onclick="adjVal('f-count', 1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">+1</button>
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's5') {
+                const d = team.s5 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">獨立站立 5 秒垂直高度 (公分 cm)</label>
+                        <div class="flex gap-3">
+                            <input type="number" id="f-height" min="0" step="0.5" value="${d.height ?? ''}" placeholder="例如：45.5" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-4 text-center font-mono text-3xl font-black text-amber-400">
+                            <button type="button" onclick="document.getElementById('f-height').value = 0" class="bg-red-700 hover:bg-red-600 text-white px-5 rounded-xl font-bold text-sm md:text-base">💥 倒塌 (記 0 cm)</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function adjVal(id, delta) {
+            const el = document.getElementById(id);
+            const val = Math.max(0, (parseInt(el.value) || 0) + delta);
+            el.value = val;
+        }
+
+        async function submitStationScore() {
+            const st = document.getElementById('select-station').value;
+            const teamId = document.getElementById('select-team').value;
+            const team = appData[teamId];
+
+            if (st === 'ice') {
+                const name = document.getElementById('f-team-name').value.trim();
+                const slogan = document.getElementById('f-team-slogan').value.trim();
+                const c1 = document.getElementById('f-c1').checked;
+                const c2 = document.getElementById('f-c2').checked;
+                const c3 = document.getElementById('f-c3').checked;
+                const m = parseFloat(document.getElementById('f-min').value || 0);
+                const s = parseFloat(document.getElementById('f-sec').value || 0);
+                const timeSec = m * 60 + s;
+                if (timeSec <= 0) return alert('請輸入有效的破冰完成時間！');
+                if (name) team.name = name;
+                team.slogan = slogan;
+                team.ice = { timeSec, c1, c2, c3 };
+                initTeamSelect();
+                document.getElementById('select-team').value = teamId;
+            } else if (st === 's1' || st === 's4' || st === 's6') {
+                team[st] = { count: parseInt(document.getElementById('f-count').value || 0) };
+            } else if (st === 's2') {
+                team.s2 = { score: parseInt(document.getElementById('f-score').value || 0) };
+            } else if (st === 's3') {
+                const score = parseInt(document.getElementById('f-score').value || 0);
+                const mvp = document.getElementById('f-mvp').value.trim();
+                team.s3 = { score, mvp };
+            } else if (st === 's5') {
+                const height = parseFloat(document.getElementById('f-height').value || 0);
+                team.s5 = { height };
+            }
+
+            saveData();
+            document.getElementById('form-feedback').textContent = `✅ 已儲存第 ${teamId} 隊 (${STATION_META[st].name}) 成績！`;
+
+            if (gasUrl) {
+                try {
+                    await fetch(gasUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'updateTeam', teamId, data: team })
+                    });
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        // ==========================================
+        // 6. 方案 B 排名與積分計算核心
+        // ==========================================
+        function calculateAllRankings() {
+            const teamIds = Object.keys(appData).map(Number);
+            const stationResults = {};
+
+            function rankStation(stKey, getValFn, compareFn) {
+                const valid = [];
+                const zeroOrNull = [];
+
+                teamIds.forEach(id => {
+                    const val = getValFn(appData[id]);
+                    if (val === null || val === undefined || val === 0) {
+                        zeroOrNull.push(id);
+                    } else {
+                        valid.push({ id, val });
+                    }
+                });
+
+                valid.sort((a, b) => compareFn(a.val, b.val));
+
+                stationResults[stKey] = {};
+                let currentRank = 1;
+                valid.forEach((item, idx) => {
+                    if (idx > 0 && compareFn(item.val, valid[idx - 1].val) !== 0) {
+                        currentRank = idx + 1;
+                    }
+                    const pts = RANK_POINTS_B[currentRank - 1] || 0;
+                    stationResults[stKey][item.id] = { rank: currentRank, points: pts };
+                });
+
+                zeroOrNull.forEach(id => {
+                    stationResults[stKey][id] = { rank: null, points: 0 };
+                });
+            }
+
+            rankStation('ice', t => t.ice ? t.ice.timeSec : null, (a, b) => a - b);
+            rankStation('s1', t => t.s1 ? t.s1.count : null, (a, b) => b - a);
+            rankStation('s2', t => t.s2 ? t.s2.score : null, (a, b) => b - a);
+            rankStation('s3', t => t.s3 ? t.s3.score : null, (a, b) => b - a);
+            rankStation('s4', t => t.s4 ? t.s4.count : null, (a, b) => b - a);
+            rankStation('s5', t => t.s5 ? t.s5.height : null, (a, b) => b - a);
+            rankStation('s6', t => t.s6 ? t.s6.count : null, (a, b) => b - a);
+
+            const summary = teamIds.map(id => {
+                let totalPoints = 0;
+                ['ice', 's1', 's2', 's3', 's4', 's5', 's6'].forEach(k => {
+                    totalPoints += stationResults[k][id].points;
+                });
+                return {
+                    team: appData[id],
+                    totalPoints,
+                    details: {
+                        ice: stationResults.ice[id],
+                        s1: stationResults.s1[id],
+                        s2: stationResults.s2[id],
+                        s3: stationResults.s3[id],
+                        s4: stationResults.s4[id],
+                        s5: stationResults.s5[id],
+                        s6: stationResults.s6[id]
+                    }
+                };
+            });
+
+            summary.sort((a, b) => b.totalPoints - a.totalPoints || a.team.id - b.team.id);
+            return summary;
+        }
+
+        // ==========================================
+        // 7. 大螢幕渲染
+        // ==========================================
+        function renderLeaderboard() {
+            const summary = calculateAllRankings();
+            document.getElementById('last-update').textContent = `最後更新：${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
+
+            const podium = document.getElementById('podium-container');
+            const medals = [
+                { icon: '🥇', bg: 'from-amber-500/25 via-[#162d20] to-red-950/30 border-amber-400/70', text: 'text-amber-300' },
+                { icon: '🥈', bg: 'from-slate-300/20 via-[#14281d] to-emerald-950/40 border-slate-300/50', text: 'text-slate-200' },
+                { icon: '🥉', bg: 'from-orange-500/20 via-[#14281d] to-red-950/30 border-orange-400/50', text: 'text-orange-300' }
+            ];
+            podium.innerHTML = summary.slice(0, 3).map((item, idx) => `
+                <div class="bg-gradient-to-br ${medals[idx].bg} border rounded-2xl p-5 md:p-6 flex items-center justify-between shadow-lg">
+                    <div>
+                        <div class="text-sm font-bold ${medals[idx].text} uppercase tracking-wider">${medals[idx].icon} 第 ${idx + 1} 名</div>
+                        <div class="text-xl md:text-2xl font-black text-white mt-1">第 ${item.team.id} 隊 ‧ ${item.team.name}</div>
+                        ${item.team.slogan ? `<div class="text-sm text-emerald-200/85 mt-1">「${item.team.slogan}」</div>` : ''}
+                    </div>
+                    <div class="text-right">
+                        <div class="text-3xl md:text-4xl font-black ${medals[idx].text} tabular-nums">${item.totalPoints} ⭐</div>
+                        <div class="text-xs md:text-sm text-emerald-200/75 font-bold">總聖誕星</div>
+                    </div>
+                </div>
+            `).join('');
+
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = summary.map((row, idx) => {
+                const t = row.team;
+                const d = row.details;
+
+                const cell = (rawText, info) => {
+                    if (!info || info.points === 0) return `<td class="px-3 py-3.5 text-center text-emerald-700 text-sm">${rawText || '-'}</td>`;
+                    return `
+                        <td class="px-3 py-3.5 text-center">
+                            <div class="text-base md:text-lg font-black text-amber-300 tabular-nums">+${info.points}⭐</div>
+                            <div class="text-xs md:text-sm text-emerald-200/75 font-mono">${rawText}</div>
+                        </td>
+                    `;
+                };
+
+                return `
+                    <tr class="hover:bg-emerald-900/30 transition ${idx < 3 && row.totalPoints > 0 ? 'bg-emerald-900/15' : ''}">
+                        <td class="px-4 py-4 text-center font-black text-lg md:text-xl ${idx === 0 ? 'text-amber-400' : idx === 1 ? 'text-slate-200' : idx === 2 ? 'text-orange-400' : 'text-emerald-600'}">${idx + 1}</td>
+                        <td class="px-4 py-4">
+                            <div class="font-extrabold text-white text-base md:text-lg">第 ${t.id} 隊 <span class="text-amber-300">${t.name !== `第 ${t.id} 小隊` ? `(${t.name})` : ''}</span></div>
+                        </td>
+                        ${cell(t.ice ? formatSecDisplay(t.ice.timeSec) : '-', d.ice)}
+                        ${cell(t.s1 ? `${t.s1.count}個` : '-', d.s1)}
+                        ${cell(t.s2 ? `${t.s2.score}分` : '-', d.s2)}
+                        ${cell(t.s3 ? `${t.s3.score}分` : '-', d.s3)}
+                        ${cell(t.s4 ? `${t.s4.count}組` : '-', d.s4)}
+                        ${cell(t.s5 ? `${t.s5.height}cm` : '-', d.s5)}
+                        ${cell(t.s6 ? `${t.s6.count}題` : '-', d.s6)}
+                        <td class="px-5 py-4 text-center">
+                            <span class="inline-block bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black px-4 py-1.5 rounded-full text-base md:text-lg tabular-nums shadow">${row.totalPoints} ⭐</span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 8. 資料儲存、雲端同步與模擬測試
+        // ==========================================
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        }
+
+        function saveGasUrl() {
+            gasUrl = document.getElementById('input-gas-url').value.trim();
+            localStorage.setItem(GAS_URL_KEY, gasUrl);
+            document.getElementById('sync-status').textContent = gasUrl ? '雲端同步已連線' : '本地即時同步模式';
+            alert('設定已儲存！');
+        }
+
+        async function syncFromCloud(manual = false) {
+            if (!gasUrl) {
+                if (manual) renderLeaderboard();
+                return;
+            }
+            try {
+                const res = await fetch(gasUrl);
+                const json = await res.json();
+                if (json && json['1']) {
+                    appData = json;
+                    saveData();
+                    renderLeaderboard();
+                }
+            } catch (e) { console.error('雲端同步失敗', e); }
+        }
+
+        function generateDemoData() {
+            const names = ['神雲聖誕隊', '麋鹿特攻隊', '翻杯小精靈', '乒乓神射手', 'Kahoot霸主', '撲克金字塔', '義大利麵塔', '畫蛇添足王', '桃園第一隊', 'SITC之星', '雪人歡樂隊', '聖誕老公公'];
+            for (let i = 1; i <= 12; i++) {
+                appData[i] = {
+                    id: i,
+                    name: names[i - 1],
+                    slogan: '聖誕快樂！拿下第一名！',
+                    ice: { timeSec: Math.floor(Math.random() * 240) + 60, c1: true, c2: true, c3: true },
+                    s1: { count: Math.floor(Math.random() * 15) + 5 },
+                    s2: { score: (Math.floor(Math.random() * 15) + 1) * 10 },
+                    s3: { score: Math.floor(Math.random() * 6000) + 3000, mvp: '隊員A' },
+                    s4: { count: Math.floor(Math.random() * 8) + 2 },
+                    s5: { height: i === 12 ? 0 : Math.floor(Math.random() * 60) + 20 },
+                    s6: { count: Math.floor(Math.random() * 5) + 1 }
+                };
+            }
+            saveData();
+            initTeamSelect();
+            switchTab('board');
+        }
+
+        function clearAllData() {
+            if (!confirm('確定要清空所有 12 隊的成績與隊名嗎？')) return;
+            appData = createInitialData();
+            saveData();
+            initTeamSelect();
+            renderLeaderboard();
+            alert('已清空所有資料！');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            createSnowflakes();
+            document.getElementById('input-gas-url').value = gasUrl;
+            document.getElementById('sync-status').textContent = gasUrl ? '雲端同步已連線' : '本地即時同步模式';
+            initTeamSelect();
+            renderLeaderboard();
+            setInterval(() => {
+                if (!document.getElementById('view-board').classList.contains('hidden')) {
+                    syncFromCloud(false);
+                }
+            }, 5000);
+        });
+    </script>
+</body>
+</html>
