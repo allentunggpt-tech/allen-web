@@ -93,6 +93,14 @@
                 </div>
             </div>
 
+            <!-- 即時動態排名說明橫幅 -->
+            <div class="bg-amber-950/35 border border-amber-500/40 px-5 py-3.5 rounded-2xl shadow flex items-center gap-3 text-sm md:text-base">
+                <span class="text-xl shrink-0">💡</span>
+                <p class="text-amber-100/90 leading-relaxed">
+                    <strong class="text-amber-300 font-bold">即時動態排名說明：</strong>在各關卡尚未全數完賽前，目前顯示為「暫定聖誕星」；隨著其他隊伍成績陸續登錄，各關排名與聖誕星數將會即時重新計算並調整！
+                </p>
+            </div>
+
             <!-- Top 3 榮譽榜 -->
             <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <!-- JS 動態生成 -->
@@ -228,28 +236,52 @@
             </div>
         </section>
 
-        <!-- ==================== 4. 設定與測試 ==================== -->
+        <!-- ==================== 4. 設定與測試 (含管理者密碼鎖) ==================== -->
         <section id="view-settings" class="hidden max-w-4xl mx-auto space-y-6 fade-in">
-            <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl space-y-4 shadow-lg">
-                <h2 class="text-xl font-extrabold text-amber-400">☁️ 雲端同步設定 (Google Apps Script)</h2>
-                <p class="text-sm md:text-base text-emerald-100/85 leading-relaxed">
-                    若需讓各實驗室筆電與大螢幕即時跨裝置同步，請將 Google Apps Script 部署為網頁應用程式，並將 URL 貼於下方。若留空則僅使用本機瀏覽器儲存（單機測試模式）。
-                </p>
-                <div class="flex flex-col sm:flex-row gap-3">
-                    <input type="text" id="input-gas-url" placeholder="https://script.google.com/macros/s/....../exec" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
-                    <button onclick="saveGasUrl()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-6 py-3 rounded-xl font-extrabold text-base transition">儲存</button>
+            
+            <!-- 管理者密碼鎖定畫面 -->
+            <div id="settings-lock-screen" class="bg-[#12281c]/95 border border-amber-500/40 p-8 md:p-10 rounded-2xl space-y-5 shadow-2xl text-center max-w-md mx-auto mt-8">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-400/15 border border-amber-400/40 text-amber-300 flex items-center justify-center text-3xl">
+                    🔒
+                </div>
+                <div>
+                    <h2 class="text-2xl font-black text-amber-300">管理者權限驗證</h2>
+                    <p class="text-sm text-emerald-200/80 mt-1">請輸入管理者密碼以解鎖「雲端設定」與「模擬測試」功能</p>
+                </div>
+                <div class="space-y-3">
+                    <input type="password" id="input-admin-pwd" placeholder="請輸入管理者密碼" onkeydown="if(event.key==='Enter') verifyAdminPassword()" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-center text-lg tracking-widest text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                    <p id="admin-pwd-error" class="text-sm font-bold text-red-400 hidden">❌ 密碼錯誤，請重新輸入！</p>
+                    <button onclick="verifyAdminPassword()" class="w-full bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 py-3 rounded-xl font-extrabold text-base transition shadow-lg">
+                        🔓 解鎖設定頁面
+                    </button>
                 </div>
             </div>
 
-            <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl space-y-4 shadow-lg">
-                <h2 class="text-xl font-extrabold text-white">🧪 賽前模擬與資料管理</h2>
-                <div class="flex flex-wrap gap-4">
-                    <button onclick="generateDemoData()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
-                        🎲 一鍵產生 12 隊模擬成績
-                    </button>
-                    <button onclick="clearAllData()" class="bg-red-600 hover:bg-red-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
-                        🗑️ 清空所有戰績資料
-                    </button>
+            <!-- 驗證通過後顯示的設定內容 -->
+            <div id="settings-content" class="hidden space-y-6">
+                <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl space-y-4 shadow-lg">
+                    <h2 class="text-xl font-extrabold text-amber-400">☁️ 雲端同步設定 (Google Apps Script)</h2>
+                    <p class="text-sm md:text-base text-emerald-100/85 leading-relaxed">
+                        若需讓各實驗室筆電與大螢幕即時跨裝置同步，請將 Google Apps Script 部署為網頁應用程式，並將 URL 貼於下方。若留空則僅使用本機瀏覽器儲存（單機測試模式）。
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="input-gas-url" placeholder="https://script.google.com/macros/s/....../exec" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                        <button onclick="saveGasUrl()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-6 py-3 rounded-xl font-extrabold text-base transition">儲存</button>
+                    </div>
+                    <p id="settings-save-msg" class="text-sm font-bold text-emerald-400 hidden">✅ 雲端同步設定已儲存！</p>
+                </div>
+
+                <div class="bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl space-y-4 shadow-lg">
+                    <h2 class="text-xl font-extrabold text-white">🧪 賽前模擬與資料管理</h2>
+                    <div class="flex flex-wrap gap-4">
+                        <button onclick="generateDemoData()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
+                            🎲 一鍵產生 12 隊模擬成績
+                        </button>
+                        <button onclick="clearAllData()" class="bg-red-600 hover:bg-red-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
+                            🗑️ 清空所有戰績資料
+                        </button>
+                    </div>
+                    <p id="settings-data-msg" class="text-sm font-bold text-amber-300 hidden"></p>
                 </div>
             </div>
         </section>
@@ -281,6 +313,7 @@
         const RANK_POINTS_B = [30, 26, 22, 18, 16, 14, 12, 10, 8, 6, 4, 2];
         const STORAGE_KEY = 'mitac_tb_xmas_data';
         const GAS_URL_KEY = 'mitac_tb_xmas_gas_url';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzd-OwivD8HZNp8h4gUVhBJ_9jns2uIEKn3UYaAupNZ0mHRmzLG-Ap8a5O5nRMjPUCObg/exec';
 
         const STATION_META = {
             ice: {
@@ -368,11 +401,12 @@
         }
 
         let appData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || createInitialData();
-        let gasUrl = localStorage.getItem(GAS_URL_KEY) || '';
+        let gasUrl = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
         let currentIntroStage = 'ice';
+        let isSettingsUnlocked = false;
 
         // ==========================================
-        // 2. 分頁切換與全螢幕
+        // 2. 分頁切換、密碼鎖與全螢幕
         // ==========================================
         function switchTab(tab) {
             ['board', 'intro', 'station', 'settings'].forEach(t => {
@@ -387,6 +421,33 @@
             if (tab === 'board') renderLeaderboard();
             if (tab === 'intro') renderIntroSection();
             if (tab === 'station') onStationChange();
+            if (tab === 'settings') {
+                if (!isSettingsUnlocked) {
+                    document.getElementById('settings-lock-screen').classList.remove('hidden');
+                    document.getElementById('settings-content').classList.add('hidden');
+                    document.getElementById('input-admin-pwd').value = '';
+                    document.getElementById('admin-pwd-error').classList.add('hidden');
+                    setTimeout(() => document.getElementById('input-admin-pwd').focus(), 100);
+                } else {
+                    document.getElementById('settings-lock-screen').classList.add('hidden');
+                    document.getElementById('settings-content').classList.remove('hidden');
+                }
+            }
+        }
+
+        function verifyAdminPassword() {
+            const pwd = document.getElementById('input-admin-pwd').value;
+            const errEl = document.getElementById('admin-pwd-error');
+            if (pwd === 'admin888') {
+                isSettingsUnlocked = true;
+                errEl.classList.add('hidden');
+                document.getElementById('settings-lock-screen').classList.add('hidden');
+                document.getElementById('settings-content').classList.remove('hidden');
+            } else {
+                errEl.classList.remove('hidden');
+                document.getElementById('input-admin-pwd').value = '';
+                document.getElementById('input-admin-pwd').focus();
+            }
         }
 
         function toggleFullscreen() {
@@ -406,7 +467,6 @@
         }
 
         function renderIntroSection() {
-            // 1. 渲染上方關卡選擇按鈕
             const selectorBar = document.getElementById('intro-selector-bar');
             selectorBar.innerHTML = Object.entries(STATION_META).map(([key, meta]) => {
                 const isActive = key === currentIntroStage;
@@ -421,7 +481,6 @@
                 `;
             }).join('');
 
-            // 2. 渲染當前選中關卡的詳細內容與影片 (左右雙欄最大化視野)
             const meta = STATION_META[currentIntroStage];
             const detailContainer = document.getElementById('intro-detail-container');
             detailContainer.innerHTML = `
@@ -470,7 +529,7 @@
         // ==========================================
         // 4. 計時器邏輯
         // ==========================================
-        let timerMode = 'stopwatch'; // 'stopwatch' | 'countdown6' | 'countdown10'
+        let timerMode = 'stopwatch';
         let timerRunning = false;
         let elapsedMs = 0;
         let lastTick = 0;
@@ -582,7 +641,7 @@
 
         function onStationChange() {
             const st = document.getElementById('select-station').value;
-            document.getElementById('station-rule-box').textContent = STATION_META[st].rule;
+            document.getElementById('station-rule-box').innerHTML = STATION_META[st].rule;
             document.getElementById('stand-test-box').classList.toggle('hidden', st !== 's5');
             loadTeamStationData();
         }
@@ -713,6 +772,7 @@
             const st = document.getElementById('select-station').value;
             const teamId = document.getElementById('select-team').value;
             const team = appData[teamId];
+            const feedbackEl = document.getElementById('form-feedback');
 
             if (st === 'ice') {
                 const name = document.getElementById('f-team-name').value.trim();
@@ -723,7 +783,11 @@
                 const m = parseFloat(document.getElementById('f-min').value || 0);
                 const s = parseFloat(document.getElementById('f-sec').value || 0);
                 const timeSec = m * 60 + s;
-                if (timeSec <= 0) return alert('請輸入有效的破冰完成時間！');
+                if (timeSec <= 0) {
+                    feedbackEl.className = 'text-sm md:text-base font-bold text-red-400';
+                    feedbackEl.textContent = '⚠️ 請輸入有效的破冰完成時間！';
+                    return;
+                }
                 if (name) team.name = name;
                 team.slogan = slogan;
                 team.ice = { timeSec, c1, c2, c3 };
@@ -743,7 +807,8 @@
             }
 
             saveData();
-            document.getElementById('form-feedback').textContent = `✅ 已儲存第 ${teamId} 隊 (${STATION_META[st].name}) 成績！`;
+            feedbackEl.className = 'text-sm md:text-base font-bold text-emerald-400';
+            feedbackEl.textContent = `✅ 已儲存第 ${teamId} 隊 (${STATION_META[st].name}) 成績！`;
 
             if (gasUrl) {
                 try {
@@ -758,7 +823,7 @@
         }
 
         // ==========================================
-        // 6. 方案 B 排名與積分計算核心
+        // 6. 動態攀升計分與排名核心 (從 2 顆星起跳)
         // ==========================================
         function calculateAllRankings() {
             const teamIds = Object.keys(appData).map(Number);
@@ -781,11 +846,15 @@
 
                 stationResults[stKey] = {};
                 let currentRank = 1;
+                const completedCount = valid.length;
+
                 valid.forEach((item, idx) => {
                     if (idx > 0 && compareFn(item.val, valid[idx - 1].val) !== 0) {
                         currentRank = idx + 1;
                     }
-                    const pts = RANK_POINTS_B[currentRank - 1] || 0;
+                    // 最早登錄成績的隊伍從 2 顆星 (index 11) 開始，隨完賽隊數增加往上攀升
+                    const pointIndex = Math.min(11, (12 - completedCount) + (currentRank - 1));
+                    const pts = RANK_POINTS_B[pointIndex] || 0;
                     stationResults[stKey][item.id] = { rank: currentRank, points: pts };
                 });
 
@@ -882,7 +951,7 @@
                         ${cell(t.s5 ? `${t.s5.height}cm` : '-', d.s5)}
                         ${cell(t.s6 ? `${t.s6.count}題` : '-', d.s6)}
                         <td class="px-5 py-4 text-center">
-                            <span class="inline-block bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black px-4 py-1.5 rounded-full text-base md:text-lg tabular-nums shadow">${row.totalPoints} ⭐</span>
+                            <span class="inline-block bg-blue-950 border border-blue-700/80 text-white font-black px-4 py-1.5 rounded-full text-base md:text-lg tabular-nums shadow-md">${row.totalPoints} <span class="text-amber-400">⭐</span></span>
                         </td>
                     </tr>
                 `;
@@ -900,7 +969,9 @@
             gasUrl = document.getElementById('input-gas-url').value.trim();
             localStorage.setItem(GAS_URL_KEY, gasUrl);
             document.getElementById('sync-status').textContent = gasUrl ? '雲端同步已連線' : '本地即時同步模式';
-            alert('設定已儲存！');
+            const msgEl = document.getElementById('settings-save-msg');
+            msgEl.classList.remove('hidden');
+            setTimeout(() => msgEl.classList.add('hidden'), 3000);
         }
 
         async function syncFromCloud(manual = false) {
@@ -941,12 +1012,14 @@
         }
 
         function clearAllData() {
-            if (!confirm('確定要清空所有 12 隊的成績與隊名嗎？')) return;
             appData = createInitialData();
             saveData();
             initTeamSelect();
             renderLeaderboard();
-            alert('已清空所有資料！');
+            const msgEl = document.getElementById('settings-data-msg');
+            msgEl.textContent = '🗑️ 已清空所有 12 隊戰績資料！';
+            msgEl.classList.remove('hidden');
+            setTimeout(() => msgEl.classList.add('hidden'), 3000);
         }
 
         window.addEventListener('DOMContentLoaded', () => {
