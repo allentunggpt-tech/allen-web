@@ -37,91 +37,91 @@
     <!-- 飄雪容器 -->
     <div id="snow-container" aria-hidden="true"></div>
 
-    <!-- 頂部導覽列 (最大化寬度) -->
+    <!-- 頂部導覽列 (16:9 緊湊高度) -->
     <header id="main-header" class="bg-[#132a1e]/95 backdrop-blur border-b-2 border-amber-500/40 sticky top-0 z-40 shadow-lg">
-        <div class="w-full max-w-[1920px] mx-auto px-4 md:px-8 py-3.5 flex flex-wrap justify-between items-center gap-4">
-            <div class="flex items-center gap-3.5">
-                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-red-600 to-red-700 border border-amber-400 text-amber-300 flex items-center justify-center font-black text-2xl shadow-md">
+        <div class="w-full max-w-[1920px] mx-auto px-4 md:px-8 py-2.5 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-red-700 border border-amber-400 text-amber-300 flex items-center justify-center font-black text-xl shadow-md">
                     🎄
                 </div>
                 <div>
-                    <h1 class="text-lg md:text-2xl font-extrabold tracking-wide text-amber-300 leading-tight">
+                    <h1 class="text-lg md:text-xl font-extrabold tracking-wide text-amber-300 leading-tight">
                         MiTAC SITC 聖誕 Team Build
                     </h1>
-                    <p class="text-xs md:text-sm text-emerald-200/85">12 隊 ‧ 破冰＋6 關 ‧ 聖誕星等差放大紅利制</p>
+                    <p class="text-xs text-emerald-200/85">12 隊 ‧ 破冰＋6 關 ‧ 聖誕星等差放大紅利制</p>
                 </div>
             </div>
 
-            <nav class="flex flex-wrap items-center gap-2.5">
-                <button onclick="switchTab('board')" id="tab-board" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow">
+            <nav class="flex flex-wrap items-center gap-2">
+                <button onclick="switchTab('board')" id="tab-board" class="px-3.5 py-2 rounded-xl text-sm font-bold transition bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow">
                     🏆 大螢幕戰況
                 </button>
-                <button onclick="switchTab('intro')" id="tab-intro" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
+                <button onclick="switchTab('intro')" id="tab-intro" class="px-3.5 py-2 rounded-xl text-sm font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
                     🎅 關卡介紹
                 </button>
-                <button onclick="switchTab('station')" id="tab-station" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
+                <button onclick="switchTab('station')" id="tab-station" class="px-3.5 py-2 rounded-xl text-sm font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
                     🎮 關主登錄台
                 </button>
-                <button onclick="switchTab('settings')" id="tab-settings" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
+                <button onclick="switchTab('settings')" id="tab-settings" class="px-3.5 py-2 rounded-xl text-sm font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50">
                     ⚙️ 設定與測試
                 </button>
-                <button onclick="toggleFullscreen()" class="px-4 py-2.5 rounded-xl text-sm md:text-base font-bold bg-red-900/70 text-red-100 hover:bg-red-800 border border-red-700/50" title="全螢幕切換">
+                <button onclick="toggleFullscreen()" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-red-900/70 text-red-100 hover:bg-red-800 border border-red-700/50" title="全螢幕切換">
                     ⛶ 全螢幕
                 </button>
             </nav>
         </div>
     </header>
 
-    <!-- 主內容區 (最大化視野) -->
-    <main class="flex-1 w-full max-w-[1920px] mx-auto px-4 md:px-8 py-6 relative z-10">
+    <!-- 主內容區 (16:9 寬螢幕免捲動優化) -->
+    <main class="flex-1 w-full max-w-[1920px] mx-auto px-4 md:px-8 py-3 relative z-10">
 
         <!-- ==================== 1. 大螢幕戰況看板 ==================== -->
-        <section id="view-board" class="space-y-6 fade-in">
+        <section id="view-board" class="space-y-3 fade-in">
             <!-- 狀態列 -->
-            <div class="flex flex-wrap justify-between items-center gap-3 bg-[#12281c]/90 border border-emerald-800/60 px-5 py-3.5 rounded-2xl shadow">
-                <div class="flex items-center gap-2.5 text-sm md:text-base text-emerald-100">
-                    <span id="sync-dot" class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span id="sync-status" class="font-bold">本地即時同步模式</span>
+            <div class="flex flex-wrap justify-between items-center gap-2 bg-[#12281c]/90 border border-emerald-800/60 px-4 py-2 rounded-xl shadow">
+                <div class="flex items-center gap-2 text-xs md:text-sm text-emerald-100">
+                    <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="sync-status" class="font-bold">雲端同步連線中...</span>
                     <span class="text-emerald-700">|</span>
                     <span id="last-update">最後更新：--:--:--</span>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 text-sm md:text-base">
-                    <span class="bg-red-950/80 border border-red-700/50 text-amber-300 px-3.5 py-1.5 rounded-xl font-bold">
+                <div class="flex flex-wrap items-center gap-2 text-xs md:text-sm">
+                    <span class="bg-red-950/80 border border-red-700/50 text-amber-300 px-3 py-1 rounded-lg font-bold">
                         ⭐ 聖誕星積分：30 / 26 / 22 / 18 / 16 / 14 / 12 / 10 / 8 / 6 / 4 / 2
                     </span>
-                    <button onclick="syncFromCloud(true)" class="bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-xl font-bold transition">↻ 立即更新</button>
+                    <button onclick="syncFromCloud(true)" class="bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1 rounded-lg font-bold transition">↻ 立即更新</button>
                 </div>
             </div>
 
             <!-- 即時動態排名說明橫幅 -->
-            <div class="bg-amber-950/35 border border-amber-500/40 px-5 py-3.5 rounded-2xl shadow flex items-center gap-3 text-sm md:text-base">
-                <span class="text-xl shrink-0">💡</span>
-                <p class="text-amber-100/90 leading-relaxed">
+            <div class="bg-amber-950/35 border border-amber-500/40 px-4 py-2 rounded-xl shadow flex items-center gap-2.5 text-xs md:text-sm">
+                <span class="text-base shrink-0">💡</span>
+                <p class="text-amber-100/90 leading-snug">
                     <strong class="text-amber-300 font-bold">即時動態排名說明：</strong>在各關卡尚未全數完賽前，目前顯示為「暫定聖誕星」；隨著其他隊伍成績陸續登錄，各關排名與聖誕星數將會即時重新計算並調整！
                 </p>
             </div>
 
             <!-- Top 3 榮譽榜 -->
-            <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <!-- JS 動態生成 -->
             </div>
 
             <!-- 12 隊完整戰績表 -->
             <div class="bg-[#102318]/95 border border-emerald-800/60 rounded-2xl overflow-hidden shadow-2xl xmas-glow">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-emerald-900/80 text-base md:text-lg">
-                        <thead class="bg-[#0a1810] text-amber-300/95 text-sm md:text-base uppercase">
+                    <table class="min-w-full divide-y divide-emerald-900/80 text-sm md:text-base">
+                        <thead class="bg-[#0a1810] text-amber-300/95 text-xs md:text-sm uppercase">
                             <tr>
-                                <th class="px-4 py-4 text-center font-bold">名次</th>
-                                <th class="px-4 py-4 text-left font-bold">隊伍 / 創意隊名</th>
-                                <th class="px-3 py-4 text-center font-bold">❄️ 破冰任務</th>
-                                <th class="px-3 py-4 text-center font-bold">1.翻杯子</th>
-                                <th class="px-3 py-4 text-center font-bold">2.乒乓球</th>
-                                <th class="px-3 py-4 text-center font-bold">3.Kahoot</th>
-                                <th class="px-3 py-4 text-center font-bold">4.撲克牌</th>
-                                <th class="px-3 py-4 text-center font-bold">5.棉花糖樹</th>
-                                <th class="px-3 py-4 text-center font-bold">6.畫蛇添足</th>
-                                <th class="px-5 py-4 text-center font-extrabold text-amber-400">總聖誕星</th>
+                                <th class="px-3 py-2.5 text-center font-bold">名次</th>
+                                <th class="px-3 py-2.5 text-left font-bold">隊伍 / 創意隊名</th>
+                                <th class="px-2 py-2.5 text-center font-bold">❄️ 破冰任務</th>
+                                <th class="px-2 py-2.5 text-center font-bold">1.翻杯子</th>
+                                <th class="px-2 py-2.5 text-center font-bold">2.乒乓球</th>
+                                <th class="px-2 py-2.5 text-center font-bold">3.Kahoot</th>
+                                <th class="px-2 py-2.5 text-center font-bold">4.撲克牌</th>
+                                <th class="px-2 py-2.5 text-center font-bold">5.棉花糖樹</th>
+                                <th class="px-2 py-2.5 text-center font-bold">6.畫蛇添足</th>
+                                <th class="px-4 py-2.5 text-center font-extrabold text-amber-400">總聖誕星</th>
                             </tr>
                         </thead>
                         <tbody id="leaderboard-body" class="divide-y divide-emerald-900/50">
@@ -277,7 +277,7 @@
                         <button onclick="generateDemoData()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
                             🎲 一鍵產生 12 隊模擬成績
                         </button>
-                        <button onclick="clearAllData()" class="bg-red-600 hover:bg-red-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
+                        <button onclick="clearAllData()" id="btn-clear-data" class="bg-red-600 hover:bg-red-500 text-white px-6 py-3 rounded-xl font-bold text-base transition">
                             🗑️ 清空所有戰績資料
                         </button>
                     </div>
@@ -404,6 +404,7 @@
         let gasUrl = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
         let currentIntroStage = 'ice';
         let isSettingsUnlocked = false;
+        let clearConfirmPending = false;
 
         // ==========================================
         // 2. 分頁切換、密碼鎖與全螢幕
@@ -412,11 +413,11 @@
             ['board', 'intro', 'station', 'settings'].forEach(t => {
                 document.getElementById(`view-${t}`).classList.add('hidden');
                 const btn = document.getElementById(`tab-${t}`);
-                btn.className = 'px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50';
+                btn.className = 'px-3.5 py-2 rounded-xl text-sm font-bold transition bg-emerald-900/70 text-emerald-100 hover:bg-emerald-800 border border-emerald-700/50';
             });
             document.getElementById(`view-${tab}`).classList.remove('hidden');
             const activeBtn = document.getElementById(`tab-${tab}`);
-            activeBtn.className = 'px-4 py-2.5 rounded-xl text-sm md:text-base font-bold transition bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow';
+            activeBtn.className = 'px-3.5 py-2 rounded-xl text-sm font-bold transition bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow';
 
             if (tab === 'board') renderLeaderboard();
             if (tab === 'intro') renderIntroSection();
@@ -459,7 +460,7 @@
         }
 
         // ==========================================
-        // 3. 關卡介紹頁面渲染 (選擇關卡後顯示)
+        // 3. 關卡介紹頁面渲染
         // ==========================================
         function selectIntroStage(stageKey) {
             currentIntroStage = stageKey;
@@ -485,7 +486,6 @@
             const detailContainer = document.getElementById('intro-detail-container');
             detailContainer.innerHTML = `
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center fade-in">
-                    <!-- 左側：關卡說明與計分 -->
                     <div class="lg:col-span-5 space-y-5">
                         <div class="inline-block text-sm md:text-base bg-red-900/80 text-red-100 border border-red-700/60 px-3.5 py-1.5 rounded-xl font-bold">
                             ⏱️ ${meta.timeInfo}
@@ -504,7 +504,6 @@
                         </div>
                     </div>
 
-                    <!-- 右側：大尺寸示範影片播放器 -->
                     <div class="lg:col-span-7 space-y-3">
                         <div class="flex justify-between items-center">
                             <span class="text-base md:text-lg font-extrabold text-emerald-300">🎬 關卡示範影片</span>
@@ -896,7 +895,7 @@
         }
 
         // ==========================================
-        // 7. 大螢幕渲染
+        // 7. 大螢幕渲染 (16:9 免捲動緊湊版)
         // ==========================================
         function renderLeaderboard() {
             const summary = calculateAllRankings();
@@ -909,15 +908,15 @@
                 { icon: '🥉', bg: 'from-orange-500/20 via-[#14281d] to-red-950/30 border-orange-400/50', text: 'text-orange-300' }
             ];
             podium.innerHTML = summary.slice(0, 3).map((item, idx) => `
-                <div class="bg-gradient-to-br ${medals[idx].bg} border rounded-2xl p-5 md:p-6 flex items-center justify-between shadow-lg">
+                <div class="bg-gradient-to-br ${medals[idx].bg} border rounded-xl px-4 py-2.5 flex items-center justify-between shadow-lg">
                     <div>
-                        <div class="text-sm font-bold ${medals[idx].text} uppercase tracking-wider">${medals[idx].icon} 第 ${idx + 1} 名</div>
-                        <div class="text-xl md:text-2xl font-black text-white mt-1">第 ${item.team.id} 隊 ‧ ${item.team.name}</div>
-                        ${item.team.slogan ? `<div class="text-sm text-emerald-200/85 mt-1">「${item.team.slogan}」</div>` : ''}
+                        <div class="text-xs font-bold ${medals[idx].text} uppercase tracking-wider">${medals[idx].icon} 第 ${idx + 1} 名</div>
+                        <div class="text-base md:text-lg font-black text-white mt-0.5">第 ${item.team.id} 隊 ‧ ${item.team.name}</div>
+                        ${item.team.slogan ? `<div class="text-xs text-emerald-200/85 truncate max-w-[240px]">「${item.team.slogan}」</div>` : ''}
                     </div>
                     <div class="text-right">
-                        <div class="text-3xl md:text-4xl font-black ${medals[idx].text} tabular-nums">${item.totalPoints} ⭐</div>
-                        <div class="text-xs md:text-sm text-emerald-200/75 font-bold">總聖誕星</div>
+                        <div class="text-2xl md:text-3xl font-black ${medals[idx].text} tabular-nums leading-none">${item.totalPoints} ⭐</div>
+                        <div class="text-[11px] text-emerald-200/75 font-bold mt-1">總聖誕星</div>
                     </div>
                 </div>
             `).join('');
@@ -928,20 +927,20 @@
                 const d = row.details;
 
                 const cell = (rawText, info) => {
-                    if (!info || info.points === 0) return `<td class="px-3 py-3.5 text-center text-emerald-700 text-sm">${rawText || '-'}</td>`;
+                    if (!info || info.points === 0) return `<td class="px-2 py-1.5 text-center text-emerald-700 text-xs md:text-sm">${rawText || '-'}</td>`;
                     return `
-                        <td class="px-3 py-3.5 text-center">
-                            <div class="text-base md:text-lg font-black text-amber-300 tabular-nums">+${info.points}⭐</div>
-                            <div class="text-xs md:text-sm text-emerald-200/75 font-mono">${rawText}</div>
+                        <td class="px-2 py-1.5 text-center leading-tight">
+                            <div class="text-sm md:text-base font-black text-amber-300 tabular-nums">+${info.points}⭐</div>
+                            <div class="text-[11px] text-emerald-200/75 font-mono">${rawText}</div>
                         </td>
                     `;
                 };
 
                 return `
                     <tr class="hover:bg-emerald-900/30 transition ${idx < 3 && row.totalPoints > 0 ? 'bg-emerald-900/15' : ''}">
-                        <td class="px-4 py-4 text-center font-black text-lg md:text-xl ${idx === 0 ? 'text-amber-400' : idx === 1 ? 'text-slate-200' : idx === 2 ? 'text-orange-400' : 'text-emerald-600'}">${idx + 1}</td>
-                        <td class="px-4 py-4">
-                            <div class="font-extrabold text-white text-base md:text-lg">第 ${t.id} 隊 <span class="text-amber-300">${t.name !== `第 ${t.id} 小隊` ? `(${t.name})` : ''}</span></div>
+                        <td class="px-3 py-1.5 text-center font-black text-base md:text-lg ${idx === 0 ? 'text-amber-400' : idx === 1 ? 'text-slate-200' : idx === 2 ? 'text-orange-400' : 'text-emerald-600'}">${idx + 1}</td>
+                        <td class="px-3 py-1.5">
+                            <div class="font-extrabold text-white text-sm md:text-base">第 ${t.id} 隊 <span class="text-amber-300">${t.name !== `第 ${t.id} 小隊` ? `(${t.name})` : ''}</span></div>
                         </td>
                         ${cell(t.ice ? formatSecDisplay(t.ice.timeSec) : '-', d.ice)}
                         ${cell(t.s1 ? `${t.s1.count}個` : '-', d.s1)}
@@ -950,8 +949,8 @@
                         ${cell(t.s4 ? `${t.s4.count}組` : '-', d.s4)}
                         ${cell(t.s5 ? `${t.s5.height}cm` : '-', d.s5)}
                         ${cell(t.s6 ? `${t.s6.count}題` : '-', d.s6)}
-                        <td class="px-5 py-4 text-center">
-                            <span class="inline-block bg-blue-950 border border-blue-700/80 text-white font-black px-4 py-1.5 rounded-full text-base md:text-lg tabular-nums shadow-md">${row.totalPoints} <span class="text-amber-400">⭐</span></span>
+                        <td class="px-4 py-1.5 text-center">
+                            <span class="inline-block bg-blue-950 border border-blue-700/80 text-white font-black px-3 py-1 rounded-full text-sm md:text-base tabular-nums shadow-md">${row.totalPoints} <span class="text-amber-400">⭐</span></span>
                         </td>
                     </tr>
                 `;
@@ -969,9 +968,9 @@
             gasUrl = document.getElementById('input-gas-url').value.trim();
             localStorage.setItem(GAS_URL_KEY, gasUrl);
             document.getElementById('sync-status').textContent = gasUrl ? '雲端同步已連線' : '本地即時同步模式';
-            const msgEl = document.getElementById('settings-save-msg');
-            msgEl.classList.remove('hidden');
-            setTimeout(() => msgEl.classList.add('hidden'), 3000);
+            const msg = document.getElementById('settings-save-msg');
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 3000);
         }
 
         async function syncFromCloud(manual = false) {
@@ -980,14 +979,24 @@
                 return;
             }
             try {
-                const res = await fetch(gasUrl);
+                // 加入時間戳記參數避免瀏覽器或 GitHub Pages 快取 GET 請求
+                const fetchUrl = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+                const res = await fetch(fetchUrl, { cache: 'no-store' });
                 const json = await res.json();
-                if (json && json['1']) {
-                    appData = json;
+                const cloudData = (json && json['1']) ? json : (json && json.data && json.data['1'] ? json.data : null);
+
+                if (cloudData) {
+                    appData = cloudData;
                     saveData();
-                    renderLeaderboard();
                 }
-            } catch (e) { console.error('雲端同步失敗', e); }
+                document.getElementById('sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                document.getElementById('sync-status').textContent = '雲端同步已連線';
+                renderLeaderboard();
+            } catch (e) {
+                console.error('雲端同步失敗', e);
+                document.getElementById('sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-red-400';
+                document.getElementById('sync-status').textContent = '雲端連線異常 (使用本機資料)';
+            }
         }
 
         function generateDemoData() {
@@ -1012,14 +1021,28 @@
         }
 
         function clearAllData() {
+            const btn = document.getElementById('btn-clear-data');
+            const msg = document.getElementById('settings-data-msg');
+            if (!clearConfirmPending) {
+                clearConfirmPending = true;
+                btn.textContent = '⚠️ 再點一次確認清空！';
+                msg.textContent = '請於 5 秒內再次點擊「確認清空」以清除所有 12 隊戰績。';
+                msg.classList.remove('hidden');
+                setTimeout(() => {
+                    clearConfirmPending = false;
+                    btn.textContent = '🗑️ 清空所有戰績資料';
+                }, 5000);
+                return;
+            }
+            clearConfirmPending = false;
+            btn.textContent = '🗑️ 清空所有戰績資料';
             appData = createInitialData();
             saveData();
             initTeamSelect();
             renderLeaderboard();
-            const msgEl = document.getElementById('settings-data-msg');
-            msgEl.textContent = '🗑️ 已清空所有 12 隊戰績資料！';
-            msgEl.classList.remove('hidden');
-            setTimeout(() => msgEl.classList.add('hidden'), 3000);
+            msg.textContent = '✅ 已清空所有戰績資料！';
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 3000);
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -1028,6 +1051,7 @@
             document.getElementById('sync-status').textContent = gasUrl ? '雲端同步已連線' : '本地即時同步模式';
             initTeamSelect();
             renderLeaderboard();
+            if (gasUrl) syncFromCloud(false);
             setInterval(() => {
                 if (!document.getElementById('view-board').classList.contains('hidden')) {
                     syncFromCloud(false);
