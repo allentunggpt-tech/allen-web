@@ -267,6 +267,7 @@
                     <div class="flex flex-col sm:flex-row gap-3">
                         <input type="text" id="input-gas-url" placeholder="https://script.google.com/macros/s/....../exec" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
                         <button onclick="saveGasUrl()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-6 py-3 rounded-xl font-extrabold text-base transition">儲存</button>
+                        <button onclick="testCloudConnection()" id="btn-test-gas" class="bg-emerald-700 hover:bg-emerald-600 text-white px-5 py-3 rounded-xl font-bold text-base transition">🔌 測試連線</button>
                     </div>
                     <p id="settings-save-msg" class="text-sm font-bold text-emerald-400 hidden">✅ 雲端同步設定已儲存！</p>
                 </div>
@@ -284,7 +285,7 @@
                     <p id="settings-data-msg" class="text-sm font-bold text-amber-300 hidden"></p>
                 </div>
 
-                <!-- 新增：特定隊伍 / 關卡 單筆修改與刪除 -->
+                <!-- 特定隊伍 / 關卡 單筆修改與刪除 -->
                 <div class="bg-[#12281c]/95 border border-amber-500/40 p-6 md:p-8 rounded-2xl space-y-5 shadow-lg">
                     <div class="flex flex-wrap justify-between items-center gap-2 border-b border-emerald-800/60 pb-3">
                         <div>
@@ -934,19 +935,34 @@
 
             saveData();
             loadTeamStationData();
-            feedbackEl.className = 'text-sm md:text-base font-bold text-emerald-400';
-            feedbackEl.textContent = `✅ 已儲存並上傳第 ${teamId} 隊 (${STATION_META[st].name}) 成績！`;
 
-            if (gasUrl) {
-                try {
-                    await fetch(gasUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        keepalive: true,
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'updateTeam', teamId: String(teamId), data: team })
-                    });
-                } catch (e) { console.error(e); }
+            if (!gasUrl) {
+                feedbackEl.className = 'text-sm md:text-base font-bold text-emerald-400';
+                feedbackEl.textContent = `✅ 已儲存第 ${teamId} 隊 (${STATION_META[st].name}) 成績 (本機模式)！`;
+                return;
+            }
+
+            // 正式寫入 Google Apps Script 並驗證結果
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ 正在寫入雲端資料庫...';
+            feedbackEl.className = 'text-sm md:text-base font-bold text-amber-300';
+            feedbackEl.textContent = '⏳ 正在傳送資料至 Google 試算表，請稍候...';
+
+            const writeOk = await postToGas({
+                action: 'updateTeam',
+                teamId: String(teamId),
+                data: team
+            });
+
+            submitBtn.disabled = false;
+            resetOverwriteGuard();
+
+            if (writeOk) {
+                feedbackEl.className = 'text-sm md:text-base font-bold text-emerald-400';
+                feedbackEl.textContent = `✅ 已成功寫入雲端資料庫！第 ${teamId} 隊 (${STATION_META[st].shortName})`;
+            } else {
+                feedbackEl.className = 'text-sm md:text-base font-bold text-red-400';
+                feedbackEl.textContent = '❌ 雲端寫入未確認！請檢查 Google Apps Script 部署權限是否設為「所有人(Anyone)」。';
             }
         }
 
@@ -1098,6 +1114,8 @@
             localStorage.setItem(GAS_URL_KEY, gasUrl);
             document.getElementById('sync-status').textContent = gasUrl ? '雲端同步已連線' : '本地即時同步模式';
             const msg = document.getElementById('settings-save-msg');
+            msg.className = 'text-sm font-bold text-emerald-400';
+            msg.textContent = '✅ 雲端同步設定已儲存！';
             msg.classList.remove('hidden');
             setTimeout(() => msg.classList.add('hidden'), 3000);
         }
@@ -1137,6 +1155,100 @@
             }
         }
 
+        // 統一可靠的 GAS POST 寫入與驗證函式
+        async function postToGas(payloadObj) {
+            if (!gasUrl) return false;
+            const bodyStr = JSON.stringify(payloadObj);
+
+            // 方式 1：標準 CORS POST（text/plain 避免觸發 OPTIONS 預檢，可讀取 GAS 回傳 JSON）
+            try {
+                const res = await fetch(gasUrl, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: bodyStr
+                });
+                const text = await res.text();
+                if (text) {
+                    const parsed = JSON.parse(text);
+                    if (parsed && (parsed.status === 'success' || parsed.status === 'cleared')) {
+                        return true;
+                    }
+                    if (parsed && parsed.status === 'error') {
+                        console.error('GAS 後端回報錯誤：', parsed.message);
+                        return false;
+                    }
+                }
+            } catch (e) {
+                console.warn('標準 POST 遇到跨網域限制，切換為 no-cors 備援寫入並驗證...', e);
+            }
+
+            // 方式 2：no-cors 備援發送 ＋ 讀取試算表驗證是否真的寫入成功
+            try {
+                await fetch(gasUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: bodyStr
+                });
+
+                // 等待 1.5 秒讓 Google 試算表完成寫入後，呼叫 GET 驗證
+                await new Promise(r => setTimeout(r, 1500));
+                const checkUrl = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+                const checkRes = await fetch(checkUrl, { cache: 'no-store' });
+                const checkText = await checkRes.text();
+
+                if (payloadObj.action === 'clear') {
+                    return !checkText || checkText.trim() === '';
+                }
+                if (payloadObj.action === 'updateTeam' && checkText && checkText.trim() !== '') {
+                    const cloudJson = JSON.parse(checkText);
+                    return Boolean(cloudJson && cloudJson[String(payloadObj.teamId)]);
+                }
+            } catch (err) {
+                console.error('備援寫入驗證失敗：', err);
+            }
+            return false;
+        }
+
+        async function testCloudConnection() {
+            const btn = document.getElementById('btn-test-gas');
+            const msg = document.getElementById('settings-save-msg');
+            const url = document.getElementById('input-gas-url').value.trim();
+            if (!url) {
+                msg.className = 'text-sm font-bold text-red-400';
+                msg.textContent = '⚠️ 請先輸入 Google Apps Script 網址！';
+                msg.classList.remove('hidden');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = '⏳ 測試中...';
+            msg.className = 'text-sm font-bold text-amber-300';
+            msg.textContent = '⏳ 正在測試讀取與連線狀態...';
+            msg.classList.remove('hidden');
+
+            try {
+                const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+                if (res.ok) {
+                    const txt = await res.text();
+                    msg.className = 'text-sm font-bold text-emerald-400';
+                    msg.textContent = txt.trim() === ''
+                        ? '✅ 雲端連線成功！目前試算表 A1 為空白（準備就緒）。'
+                        : '✅ 雲端連線成功！已成功讀取到試算表內的戰績資料。';
+                } else {
+                    msg.className = 'text-sm font-bold text-red-400';
+                    msg.textContent = `❌ 連線失敗 (HTTP ${res.status})，請確認部署權限是否為「所有人」。`;
+                }
+            } catch (err) {
+                msg.className = 'text-sm font-bold text-red-400';
+                msg.textContent = '❌ 無法連線至該網址，請確認網址正確且 GAS 已部署為網頁應用程式。';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔌 測試連線';
+            }
+        }
+
         function generateDemoData() {
             const names = ['神雲聖誕隊', '麋鹿特攻隊', '翻杯小精靈', '乒乓神射手', 'Kahoot霸主', '撲克金字塔', '義大利麵塔', '畫蛇添足王', '桃園第一隊', 'SITC之星', '雪人歡樂隊', '聖誕老公公'];
             for (let i = 1; i <= 12; i++) {
@@ -1165,26 +1277,13 @@
             try {
                 if (isReset) {
                     if (onProgress) onProgress('清空試算表中');
-                    await fetch(gasUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        keepalive: true,
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'clear', clearAll: true, data: '' })
-                    });
+                    await postToGas({ action: 'clear', clearAll: true, data: '' });
                     return;
                 }
                 for (let i = 1; i <= 12; i++) {
                     if (onProgress) onProgress(i);
-                    await fetch(gasUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        keepalive: true,
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'updateTeam', teamId: String(i), data: appData[i] })
-                    });
-                    // 每次寫入間隔 200ms，確保 GAS 試算表依序穩定寫入
-                    await new Promise(r => setTimeout(r, 200));
+                    await postToGas({ action: 'updateTeam', teamId: String(i), data: appData[i] });
+                    await new Promise(r => setTimeout(r, 150));
                 }
             } catch (e) {
                 console.error('雲端整批同步失敗', e);
@@ -1360,19 +1459,22 @@
             initTeamSelect();
             renderLeaderboard();
             renderAdminEditor();
-            msgEl.className = 'text-sm font-bold text-emerald-400';
-            msgEl.textContent = `✅ 已修正第 ${teamId} 隊「${STATION_META[st].shortName}」成績並同步雲端！`;
 
-            if (gasUrl) {
-                try {
-                    await fetch(gasUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        keepalive: true,
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'updateTeam', teamId: String(teamId), data: team })
-                    });
-                } catch (e) { console.error(e); }
+            if (!gasUrl) {
+                msgEl.className = 'text-sm font-bold text-emerald-400';
+                msgEl.textContent = `✅ 已修正第 ${teamId} 隊「${STATION_META[st].shortName}」成績 (本機模式)！`;
+                return;
+            }
+
+            msgEl.className = 'text-sm font-bold text-amber-300';
+            msgEl.textContent = '⏳ 正在將修正同步至雲端...';
+            const ok = await postToGas({ action: 'updateTeam', teamId: String(teamId), data: team });
+            if (ok) {
+                msgEl.className = 'text-sm font-bold text-emerald-400';
+                msgEl.textContent = `✅ 已修正第 ${teamId} 隊「${STATION_META[st].shortName}」成績並寫入雲端！`;
+            } else {
+                msgEl.className = 'text-sm font-bold text-red-400';
+                msgEl.textContent = '❌ 雲端寫入未確認，請檢查 GAS 部署權限！';
             }
         }
 
@@ -1410,19 +1512,22 @@
             initTeamSelect();
             renderLeaderboard();
             renderAdminEditor();
-            msgEl.className = 'text-sm font-bold text-emerald-400';
-            msgEl.textContent = `✅ 已刪除第 ${teamId} 隊「${STATION_META[st].shortName}」成績並同步雲端！`;
 
-            if (gasUrl) {
-                try {
-                    await fetch(gasUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        keepalive: true,
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'updateTeam', teamId: String(teamId), data: team })
-                    });
-                } catch (e) { console.error(e); }
+            if (!gasUrl) {
+                msgEl.className = 'text-sm font-bold text-emerald-400';
+                msgEl.textContent = `✅ 已刪除第 ${teamId} 隊「${STATION_META[st].shortName}」成績 (本機模式)！`;
+                return;
+            }
+
+            msgEl.className = 'text-sm font-bold text-amber-300';
+            msgEl.textContent = '⏳ 正在同步刪除雲端紀錄...';
+            const ok = await postToGas({ action: 'updateTeam', teamId: String(teamId), data: team });
+            if (ok) {
+                msgEl.className = 'text-sm font-bold text-emerald-400';
+                msgEl.textContent = `✅ 已刪除第 ${teamId} 隊「${STATION_META[st].shortName}」成績並同步雲端！`;
+            } else {
+                msgEl.className = 'text-sm font-bold text-red-400';
+                msgEl.textContent = '❌ 雲端寫入未確認，請檢查 GAS 部署權限！';
             }
         }
 
