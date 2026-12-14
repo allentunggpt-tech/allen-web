@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🎄 MiTAC SITC 聖誕 Team Build 手機即時戰況</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 隱藏水平捲動條但保留滑動功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-[#0b1d13] via-[#0f2419] to-[#08120c] text-slate-100 min-h-screen flex flex-col pb-10">
+
+    <!-- 頂部固定導覽列 -->
+    <header class="bg-[#132a1e]/95 backdrop-blur-md border-b border-amber-500/40 sticky top-0 z-40 shadow-lg">
+        <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-red-700 border border-amber-400 text-amber-300 flex items-center justify-center font-black text-lg shadow">
+                    🎄
+                </div>
+                <div>
+                    <h1 class="text-base font-extrabold tracking-wide text-amber-300 leading-tight">
+                        MiTAC SITC 聖誕戰況
+                    </h1>
+                    <p class="text-[11px] text-emerald-200/80">12 隊即時排行榜 ‧ 唯讀瀏覽版</p>
+                </div>
+            </div>
+
+            <!-- 手動刷新按鈕 (含 3 秒冷卻防連點) -->
+            <button id="btn-refresh" onclick="handleManualRefresh()" class="bg-emerald-800 active:bg-emerald-700 border border-emerald-600/60 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow transition">
+                <span id="refresh-icon">↻</span>
+                <span id="refresh-text">立即更新</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區 (針對手機單手瀏覽優化) -->
+    <main class="flex-1 w-full max-w-lg mx-auto px-3.5 pt-3 space-y-3.5">
+
+        <!-- 連線狀態與更新時間列 -->
+        <div class="bg-[#12281c]/90 border border-emerald-800/60 px-3.5 py-2.5 rounded-xl flex items-center justify-between text-xs shadow">
+            <div class="flex items-center gap-2 text-emerald-100">
+                <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="sync-status" class="font-bold">連線讀取中...</span>
+            </div>
+            <span id="last-update" class="text-emerald-300/80 font-mono">更新：--:--:--</span>
+        </div>
+
+        <!-- 關注我的隊伍快速篩選器 -->
+        <div class="bg-[#12281c]/90 border border-emerald-800/60 p-3 rounded-xl space-y-2 shadow">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-300">📌 標記我的隊伍（置頂高亮顯示）</span>
+                <button id="btn-clear-pin" onclick="setPinnedTeam(null)" class="hidden text-[11px] text-emerald-300 underline">取消標記</button>
+            </div>
+            <div id="team-filter-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <!-- JS 動態生成 1~12 隊快捷標籤 -->
+            </div>
+        </div>
+
+        <!-- 我的隊伍專屬戰情卡 (有選擇隊伍時顯示) -->
+        <div id="pinned-team-card" class="hidden fade-in">
+            <!-- JS 動態生成 -->
+        </div>
+
+        <!-- 即時動態排名說明 -->
+        <div class="bg-amber-950/35 border border-amber-500/40 px-3.5 py-2.5 rounded-xl flex items-start gap-2 text-xs">
+            <span class="text-sm shrink-0 mt-0.5">💡</span>
+            <p class="text-amber-100/90 leading-relaxed">
+                <strong class="text-amber-300">動態攀升計分：</strong>各關最早完賽從 2 顆星起跳，隨完賽隊伍增加，領先隊伍聖誕星會即時往上攀升（最高 30 顆）！
+            </p>
+        </div>
+
+        <!-- Top 3 榮譽領獎台 -->
+        <section class="space-y-2">
+            <h2 class="text-xs font-extrabold text-emerald-300 uppercase tracking-wider px-1">🏆 目前前三名榮譽榜</h2>
+            <div id="podium-list" class="space-y-2">
+                <!-- JS 動態生成 -->
+            </div>
+        </section>
+
+        <!-- 12 隊完整戰績列表 (點擊卡片可展開各關明細) -->
+        <section class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-xs font-extrabold text-emerald-300 uppercase tracking-wider">📋 12 隊完整戰績（點擊展開各關明細）</h2>
+                <button onclick="toggleAllDetails()" id="btn-toggle-all" class="text-xs text-amber-300 font-bold">全部展開 ▾</button>
+            </div>
+            <div id="leaderboard-cards" class="space-y-2.5">
+                <!-- JS 動態生成 -->
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. 系統設定與唯讀資料庫連線 (與主系統共用)
+        // ==========================================
+        const GAS_URL = 'https://script.google.com/macros/s/AKfycbzd-OwivD8HZNp8h4gUVhBJ_9jns2uIEKn3UYaAupNZ0mHRmzLG-Ap8a5O5nRMjPUCObg/exec';
+        const RANK_POINTS_B = [30, 26, 22, 18, 16, 14, 12, 10, 8, 6, 4, 2];
+        const PINNED_TEAM_KEY = 'mitac_tb_mobile_pinned_team';
+
+        const STATION_LABELS = [
+            { key: 'ice', name: '❄️ 破冰任務' },
+            { key: 's1',  name: '🥤 1.翻杯子' },
+            { key: 's2',  name: '🏓 2.乒乓球' },
+            { key: 's3',  name: '📱 3.Kahoot' },
+            { key: 's4',  name: '🃏 4.撲克牌' },
+            { key: 's5',  name: '🎄 5.棉花糖樹' },
+            { key: 's6',  name: '🎨 6.畫蛇添足' }
+        ];
+
+        function createInitialData() {
+            const teams = {};
+            for (let i = 1; i <= 12; i++) {
+                teams[i] = {
+                    id: i,
+                    name: `第 ${i} 小隊`,
+                    slogan: '',
+                    ice: null, s1: null, s2: null, s3: null, s4: null, s5: null, s6: null
+                };
+            }
+            return teams;
+        }
+
+        let appData = createInitialData();
+        let pinnedTeamId = localStorage.getItem(PINNED_TEAM_KEY) ? Number(localStorage.getItem(PINNED_TEAM_KEY)) : null;
+        let expandedTeams = new Set();
+        let allExpanded = false;
+        let refreshCooldown = false;
+        let autoRefreshTimer = null;
+
+        // ==========================================
+        // 2. 動態攀升計分與排名核心 (與主控台完全一致)
+        // ==========================================
+        function formatSecDisplay(sec) {
+            if (sec == null) return '-';
+            const m = Math.floor(sec / 60);
+            const s = (sec % 60).toFixed(1);
+            return `${String(m).padStart(2, '0')}:${s.padStart(4, '0')}`;
+        }
+
+        function getRawDisplay(team, stKey) {
+            const rec = team[stKey];
+            if (!rec) return '-';
+            if (stKey === 'ice') return formatSecDisplay(rec.timeSec);
+            if (stKey === 's1') return `${rec.count} 個`;
+            if (stKey === 's2') return `${rec.score} 分`;
+            if (stKey === 's3') return `${rec.score} 分`;
+            if (stKey === 's4') return `${rec.count} 組`;
+            if (stKey === 's5') return `${rec.height} cm`;
+            if (stKey === 's6') return `${rec.count} 題`;
+            return '-';
+        }
+
+        function calculateAllRankings() {
+            const teamIds = Object.keys(appData).map(Number);
+            const stationResults = {};
+
+            function rankStation(stKey, getValFn, compareFn) {
+                const valid = [];
+                const zeroOrNull = [];
+
+                teamIds.forEach(id => {
+                    const val = getValFn(appData[id]);
+                    if (val === null || val === undefined || val === 0) {
+                        zeroOrNull.push(id);
+                    } else {
+                        valid.push({ id, val });
+                    }
+                });
+
+                valid.sort((a, b) => compareFn(a.val, b.val));
+
+                stationResults[stKey] = {};
+                let currentRank = 1;
+                const completedCount = valid.length;
+
+                valid.forEach((item, idx) => {
+                    if (idx > 0 && compareFn(item.val, valid[idx - 1].val) !== 0) {
+                        currentRank = idx + 1;
+                    }
+                    const pointIndex = Math.min(11, (12 - completedCount) + (currentRank - 1));
+                    const pts = RANK_POINTS_B[pointIndex] || 0;
+                    stationResults[stKey][item.id] = { rank: currentRank, points: pts };
+                });
+
+                zeroOrNull.forEach(id => {
+                    stationResults[stKey][id] = { rank: null, points: 0 };
+                });
+            }
+
+            rankStation('ice', t => t.ice ? t.ice.timeSec : null, (a, b) => a - b);
+            rankStation('s1', t => t.s1 ? t.s1.count : null, (a, b) => b - a);
+            rankStation('s2', t => t.s2 ? t.s2.score : null, (a, b) => b - a);
+            rankStation('s3', t => t.s3 ? t.s3.score : null, (a, b) => b - a);
+            rankStation('s4', t => t.s4 ? t.s4.count : null, (a, b) => b - a);
+            rankStation('s5', t => t.s5 ? t.s5.height : null, (a, b) => b - a);
+            rankStation('s6', t => t.s6 ? t.s6.count : null, (a, b) => b - a);
+
+            const summary = teamIds.map(id => {
+                let totalPoints = 0;
+                let completedStations = 0;
+                ['ice', 's1', 's2', 's3', 's4', 's5', 's6'].forEach(k => {
+                    totalPoints += stationResults[k][id].points;
+                    if (appData[id][k] !== null && appData[id][k] !== undefined) {
+                        completedStations++;
+                    }
+                });
+                return {
+                    team: appData[id],
+                    totalPoints,
+                    completedStations,
+                    details: {
+                        ice: stationResults.ice[id],
+                        s1: stationResults.s1[id],
+                        s2: stationResults.s2[id],
+                        s3: stationResults.s3[id],
+                        s4: stationResults.s4[id],
+                        s5: stationResults.s5[id],
+                        s6: stationResults.s6[id]
+                    }
+                };
+            });
+
+            summary.sort((a, b) => b.totalPoints - a.totalPoints || a.team.id - b.team.id);
+            summary.forEach((item, index) => {
+                item.overallRank = index + 1;
+            });
+            return summary;
+        }
+
+        // ==========================================
+        // 3. 手機版畫面渲染
+        // ==========================================
+        function setPinnedTeam(teamId) {
+            pinnedTeamId = teamId;
+            if (teamId) {
+                localStorage.setItem(PINNED_TEAM_KEY, String(teamId));
+                expandedTeams.add(teamId);
+            } else {
+                localStorage.removeItem(PINNED_TEAM_KEY);
+            }
+            renderAll();
+        }
+
+        function toggleTeamExpand(teamId) {
+            if (expandedTeams.has(teamId)) {
+                expandedTeams.delete(teamId);
+            } else {
+                expandedTeams.add(teamId);
+            }
+            renderAll();
+        }
+
+        function toggleAllDetails() {
+            allExpanded = !allExpanded;
+            const btn = document.getElementById('btn-toggle-all');
+            if (allExpanded) {
+                for (let i = 1; i <= 12; i++) expandedTeams.add(i);
+                btn.textContent = '全部收合 ▴';
+            } else {
+                expandedTeams.clear();
+                btn.textContent = '全部展開 ▾';
+            }
+            renderAll();
+        }
+
+        function renderStationGrid(row) {
+            return `
+                <div class="grid grid-cols-2 gap-2 pt-3 mt-3 border-t border-emerald-800/60">
+                    ${STATION_LABELS.map(st => {
+                        const info = row.details[st.key];
+                        const raw = getRawDisplay(row.team, st.key);
+                        const hasPts = info && info.points > 0;
+                        return `
+                            <div class="bg-[#09150e] border ${hasPts ? 'border-amber-500/30' : 'border-emerald-900/60'} rounded-lg px-2.5 py-2 flex items-center justify-between">
+                                <div>
+                                    <div class="text-[11px] text-emerald-200/80 font-bold">${st.name}</div>
+                                    <div class="text-xs font-mono text-slate-300 mt-0.5">${raw}</div>
+                                </div>
+                                <div class="text-right">
+                                    ${hasPts
+                                        ? `<span class="text-sm font-black text-amber-300 tabular-nums">+${info.points}⭐</span>`
+                                        : `<span class="text-xs text-emerald-700 font-bold">--</span>`
+                                    }
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function renderAll() {
+            const summary = calculateAllRankings();
+
+            // 1. 渲染隊伍快捷篩選按鈕
+            const filterBar = document.getElementById('team-filter-bar');
+            const clearBtn = document.getElementById('btn-clear-pin');
+            clearBtn.classList.toggle('hidden', !pinnedTeamId);
+
+            filterBar.innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map(id => {
+                const isSelected = pinnedTeamId === id;
+                const cls = isSelected
+                    ? 'bg-amber-400 text-slate-950 font-black shadow'
+                    : 'bg-[#09150e] text-emerald-100 border border-emerald-800/80 font-bold';
+                return `
+                    <button onclick="setPinnedTeam(${isSelected ? 'null' : id})" class="shrink-0 px-3 py-1.5 rounded-lg text-xs transition ${cls}">
+                        第${id}隊
+                    </button>
+                `;
+            }).join('');
+
+            // 2. 渲染置頂關注隊伍卡片
+            const pinnedCard = document.getElementById('pinned-team-card');
+            if (pinnedTeamId) {
+                const myRow = summary.find(r => r.team.id === pinnedTeamId);
+                if (myRow) {
+                    pinnedCard.classList.remove('hidden');
+                    pinnedCard.innerHTML = `
+                        <div class="bg-gradient-to-br from-blue-950/90 via-[#132b20] to-[#0d1f16] border-2 border-amber-400 rounded-2xl p-4 shadow-xl">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="inline-flex items-center gap-1.5 bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                                        📌 我的關注隊伍 ‧ 目前第 ${myRow.overallRank} 名
+                                    </div>
+                                    <div class="text-lg font-black text-white mt-1">
+                                        第 ${myRow.team.id} 隊 ‧ ${myRow.team.name}
+                                    </div>
+                                    <div class="text-xs text-emerald-200/80 mt-0.5">
+                                        已完成 ${myRow.completedStations} / 7 項挑戰
+                                    </div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <div class="inline-block bg-blue-950 border border-blue-500 text-white font-black px-3.5 py-1.5 rounded-full text-lg tabular-nums shadow">
+                                        ${myRow.totalPoints} <span class="text-amber-400">⭐</span>
+                                    </div>
+                                    <div class="text-[11px] text-amber-300/90 font-bold mt-1">總聖誕星</div>
+                                </div>
+                            </div>
+                            ${renderStationGrid(myRow)}
+                        </div>
+                    `;
+                }
+            } else {
+                pinnedCard.classList.add('hidden');
+            }
+
+            // 3. 渲染 Top 3 榮譽榜
+            const podiumList = document.getElementById('podium-list');
+            const medals = [
+                { icon: '🥇', bg: 'from-amber-500/25 via-[#162d20] to-red-950/30 border-amber-400/70', text: 'text-amber-300' },
+                { icon: '🥈', bg: 'from-slate-300/20 via-[#14281d] to-emerald-950/40 border-slate-300/50', text: 'text-slate-200' },
+                { icon: '🥉', bg: 'from-orange-500/20 via-[#14281d] to-red-950/30 border-orange-400/50', text: 'text-orange-300' }
+            ];
+            podiumList.innerHTML = summary.slice(0, 3).map((item, idx) => `
+                <div onclick="toggleTeamExpand(${item.team.id})" class="bg-gradient-to-r ${medals[idx].bg} border rounded-xl px-3.5 py-2.5 flex items-center justify-between shadow cursor-pointer active:scale-[0.99] transition">
+                    <div class="min-w-0 pr-2">
+                        <div class="text-xs font-extrabold ${medals[idx].text}">${medals[idx].icon} 第 ${idx + 1} 名</div>
+                        <div class="text-sm font-black text-white truncate mt-0.5">第 ${item.team.id} 隊 ‧ ${item.team.name}</div>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        <span class="inline-block bg-blue-950/90 border border-blue-700/80 text-white font-black px-3 py-1 rounded-full text-sm tabular-nums">
+                            ${item.totalPoints} <span class="text-amber-400">⭐</span>
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+
+            // 4. 渲染 12 隊完整戰績卡片列表
+            const cardsContainer = document.getElementById('leaderboard-cards');
+            cardsContainer.innerHTML = summary.map(row => {
+                const isExpanded = expandedTeams.has(row.team.id);
+                const isPinned = pinnedTeamId === row.team.id;
+                const rankBadgeCls = row.overallRank === 1
+                    ? 'bg-amber-400 text-slate-950'
+                    : row.overallRank === 2
+                    ? 'bg-slate-200 text-slate-900'
+                    : row.overallRank === 3
+                    ? 'bg-orange-400 text-slate-950'
+                    : 'bg-emerald-950 text-emerald-300 border border-emerald-700/70';
+
+                return `
+                    <div class="bg-[#102318]/95 border ${isPinned ? 'border-amber-400' : 'border-emerald-800/70'} rounded-2xl p-3.5 shadow transition">
+                        <div onclick="toggleTeamExpand(${row.team.id})" class="flex items-center justify-between gap-2 cursor-pointer">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-8 h-8 rounded-xl ${rankBadgeCls} flex items-center justify-center font-black text-sm shrink-0 tabular-nums">
+                                    ${row.overallRank}
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="font-extrabold text-white text-sm truncate">
+                                        第 ${row.team.id} 隊 <span class="text-amber-300">${row.team.name !== `第 ${row.team.id} 小隊` ? `(${row.team.name})` : ''}</span>
+                                    </div>
+                                    <div class="text-[11px] text-emerald-300/75 mt-0.5">
+                                        完賽進度：${row.completedStations}/7 關 ‧ 點擊${isExpanded ? '收合' : '查看明細'} ${isExpanded ? '▴' : '▾'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="shrink-0">
+                                <span class="inline-block bg-blue-950 border border-blue-700/80 text-white font-black px-3 py-1 rounded-full text-sm tabular-nums shadow">
+                                    ${row.totalPoints} <span class="text-amber-400">⭐</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        ${isExpanded ? renderStationGrid(row) : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 4. 高併發防護雲端同步 (120人同時在線最佳化)
+        // ==========================================
+        async function fetchCloudScores() {
+            const dot = document.getElementById('sync-dot');
+            const statusEl = document.getElementById('sync-status');
+
+            try {
+                // 加入時間戳防快取
+                const url = `${GAS_URL}?t=${Date.now()}`;
+                const res = await fetch(url, { cache: 'no-store' });
+                const text = await res.text();
+
+                let json = null;
+                if (text && text.trim() !== '') {
+                    try { json = JSON.parse(text); } catch (e) { json = null; }
+                }
+
+                const cloudData = (json && json['1']) ? json : (json && json.data && json.data['1'] ? json.data : null);
+
+                if (cloudData) {
+                    appData = cloudData;
+                } else {
+                    appData = createInitialData();
+                }
+
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                statusEl.textContent = '雲端即時連線中 (唯讀)';
+                document.getElementById('last-update').textContent = `更新：${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
+                renderAll();
+            } catch (err) {
+                console.warn('讀取雲端資料暫時失敗，稍後自動重試', err);
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                statusEl.textContent = '連線忙碌中，稍後自動重試';
+            }
+        }
+
+        // 手動更新按鈕（含 3 秒冷卻防連點擁塞）
+        async function handleManualRefresh() {
+            if (refreshCooldown) return;
+            refreshCooldown = true;
+
+            const btn = document.getElementById('btn-refresh');
+            const textEl = document.getElementById('refresh-text');
+            btn.classList.add('opacity-60');
+            textEl.textContent = '更新中...';
+
+            await fetchCloudScores();
+
+            let cd = 3;
+            textEl.textContent = `已更新 (${cd}s)`;
+            const iv = setInterval(() => {
+                cd--;
+                if (cd > 0) {
+                    textEl.textContent = `已更新 (${cd}s)`;
+                } else {
+                    clearInterval(iv);
+                    refreshCooldown = false;
+                    btn.classList.remove('opacity-60');
+                    textEl.textContent = '立即更新';
+                }
+            }, 1000);
+        }
+
+        // 排程輪詢：18~24 秒隨機錯峰刷新 + 螢幕隱藏時暫停節流
+        function scheduleNextSync() {
+            clearTimeout(autoRefreshTimer);
+            const jitterDelay = 18000 + Math.floor(Math.random() * 6000);
+            autoRefreshTimer = setTimeout(async () => {
+                if (!document.hidden) {
+                    await fetchCloudScores();
+                }
+                scheduleNextSync();
+            }, jitterDelay);
+        }
+
+        // 隊員將手機螢幕喚醒或切回瀏覽器時，自動補抓一次最新成績
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                fetchCloudScores();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+            // 首次載入加入 0~1.5 秒微幅錯峰，避免 120 人同時掃 QR Code 瞬間擠爆
+            setTimeout(() => {
+                fetchCloudScores();
+                scheduleNextSync();
+            }, Math.floor(Math.random() * 1500));
+        });
+    </script>
+</body>
+</html>
