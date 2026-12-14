@@ -283,6 +283,55 @@
                     </div>
                     <p id="settings-data-msg" class="text-sm font-bold text-amber-300 hidden"></p>
                 </div>
+
+                <!-- 新增：特定隊伍 / 關卡 單筆修改與刪除 -->
+                <div class="bg-[#12281c]/95 border border-amber-500/40 p-6 md:p-8 rounded-2xl space-y-5 shadow-lg">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-emerald-800/60 pb-3">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-amber-300">🛠️ 單筆成績修正與刪除（關主誤傳救援）</h2>
+                            <p class="text-xs md:text-sm text-emerald-200/80 mt-1">可針對「特定隊伍」的「特定關卡」單獨修改數值或刪除歸零（還原為未挑戰狀態），並同步雲端。</p>
+                        </div>
+                        <button onclick="syncFromCloud(true).then(() => renderAdminEditor())" class="text-xs md:text-sm bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold">↻ 同步最新資料</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">1. 選擇隊伍</label>
+                            <select id="admin-edit-team" onchange="renderAdminEditor()" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-2.5 text-base font-bold text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                                <!-- JS 動態生成 -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">2. 選擇關卡</label>
+                            <select id="admin-edit-station" onchange="renderAdminEditor()" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-2.5 text-base font-bold text-white focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                                <option value="ice">❄️ 破冰任務：報到與創意隊名</option>
+                                <option value="s1">🥤 第 1 關：【翻轉未來】翻杯子 Flip Cup</option>
+                                <option value="s2">🏓 第 2 關：【思考大躍進】彈跳乒乓球</option>
+                                <option value="s3">📱 第 3 關：【冷知識，宅知道】Kahoot! 問答</option>
+                                <option value="s4">🃏 第 4 關：【撲撲高升】撲克牌 2 層金字塔</option>
+                                <option value="s5">🎄 第 5 關：【棉花糖的挑戰】義大利麵聖誕樹</option>
+                                <option value="s6">🎨 第 6 關：【畫蛇添足】畫畫接力猜題</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 單筆編輯區 -->
+                    <div id="admin-editor-box" class="bg-[#09150e] border border-emerald-800/70 rounded-xl p-5 space-y-4">
+                        <!-- JS 動態生成當前選中隊伍與關卡的修改介面 -->
+                    </div>
+
+                    <div class="flex flex-wrap justify-between items-center gap-3 pt-1">
+                        <span id="admin-edit-msg" class="text-sm font-bold text-emerald-400"></span>
+                        <div class="flex flex-wrap gap-3">
+                            <button onclick="adminDeleteSingleRecord()" id="btn-admin-delete-single" class="bg-red-700 hover:bg-red-600 text-white px-5 py-2.5 rounded-xl font-bold text-sm md:text-base transition">
+                                🗑️ 刪除此關成績 (還原未登錄)
+                            </button>
+                            <button onclick="adminSaveSingleRecord()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-6 py-2.5 rounded-xl font-extrabold text-sm md:text-base transition shadow">
+                                💾 儲存修正並同步雲端
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -405,6 +454,10 @@
         let currentIntroStage = 'ice';
         let isSettingsUnlocked = false;
         let clearConfirmPending = false;
+        let overwriteConfirmPending = false;
+        let overwriteConfirmTimer = null;
+        let adminSingleDeletePending = false;
+        let adminSingleDeleteTimer = null;
 
         // ==========================================
         // 2. 分頁切換、密碼鎖與全螢幕
@@ -432,6 +485,7 @@
                 } else {
                     document.getElementById('settings-lock-screen').classList.add('hidden');
                     document.getElementById('settings-content').classList.remove('hidden');
+                    renderAdminEditor();
                 }
             }
         }
@@ -444,6 +498,7 @@
                 errEl.classList.add('hidden');
                 document.getElementById('settings-lock-screen').classList.add('hidden');
                 document.getElementById('settings-content').classList.remove('hidden');
+                renderAdminEditor();
             } else {
                 errEl.classList.remove('hidden');
                 document.getElementById('input-admin-pwd').value = '';
@@ -460,7 +515,189 @@
         }
 
         // ==========================================
-        // 3. 關卡介紹頁面渲染
+        // 5. 關主登錄台動態介面 (含防誤覆蓋機制)
+        // ==========================================
+        function initTeamSelect() {
+            ['select-team', 'admin-edit-team'].forEach(selId => {
+                const sel = document.getElementById(selId);
+                if (!sel) return;
+                const prevVal = sel.value || '1';
+                sel.innerHTML = '';
+                for (let i = 1; i <= 12; i++) {
+                    const t = appData[i];
+                    const opt = document.createElement('option');
+                    opt.value = i;
+                    opt.textContent = `第 ${i} 隊${t.name !== `第 ${i} 小隊` ? ` (${t.name})` : ''}`;
+                    sel.appendChild(opt);
+                }
+                sel.value = prevVal;
+            });
+        }
+
+        function resetOverwriteGuard() {
+            overwriteConfirmPending = false;
+            clearTimeout(overwriteConfirmTimer);
+            const btn = document.getElementById('btn-submit-score');
+            if (btn) {
+                btn.className = 'w-full sm:w-auto bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 px-8 py-3.5 rounded-xl font-extrabold text-base transition shadow-lg active:scale-95';
+                btn.textContent = '🎁 儲存並上傳聖誕星成績';
+            }
+        }
+
+        function getStationRecordSummary(team, st) {
+            const rec = team[st];
+            if (!rec) return null;
+            if (st === 'ice') return `時間 ${formatSecDisplay(rec.timeSec)}（隊名：${team.name}）`;
+            if (st === 's1') return `成功翻正 ${rec.count} 個`;
+            if (st === 's2') return `進杯總分 ${rec.score} 分`;
+            if (st === 's3') return `最高分 ${rec.score} 分${rec.mvp ? ` (${rec.mvp})` : ''}`;
+            if (st === 's4') return `完成 ${rec.count} 組金字塔`;
+            if (st === 's5') return `高度 ${rec.height} cm`;
+            if (st === 's6') return `猜對 ${rec.count} 題`;
+            return '已登錄';
+        }
+
+        async function onStationChange() {
+            resetOverwriteGuard();
+            const st = document.getElementById('select-station').value;
+            document.getElementById('station-rule-box').innerHTML = STATION_META[st].rule;
+            document.getElementById('stand-test-box').classList.toggle('hidden', st !== 's5');
+            if (gasUrl) await syncFromCloud(false);
+            loadTeamStationData();
+        }
+
+        function loadTeamStationData() {
+            resetOverwriteGuard();
+            const st = document.getElementById('select-station').value;
+            const teamId = document.getElementById('select-team').value;
+            const team = appData[teamId];
+            const container = document.getElementById('station-form-container');
+            document.getElementById('form-feedback').textContent = '';
+
+            const existingSummary = getStationRecordSummary(team, st);
+            const warningBanner = existingSummary ? `
+                <div class="bg-red-950/75 border-2 border-red-500/80 rounded-xl p-3.5 flex items-start gap-3 animate-pulse">
+                    <span class="text-2xl leading-none">⚠️</span>
+                    <div class="text-xs md:text-sm">
+                        <div class="font-black text-red-300 text-sm md:text-base">注意：第 ${teamId} 隊在此關卡已有登錄成績！</div>
+                        <div class="text-amber-200 font-bold mt-0.5">目前紀錄：${existingSummary}</div>
+                        <div class="text-red-200/80 mt-0.5">請確認是否選對隊伍；若確定要修改，上傳時需再次點擊確認覆蓋。</div>
+                    </div>
+                </div>
+            ` : '';
+
+            let html = `
+                <div class="flex justify-between items-center border-b border-emerald-800/60 pb-4">
+                    <div>
+                        <span class="text-sm text-amber-400 font-bold">${STATION_META[st].icon} ${STATION_META[st].name}</span>
+                        <h3 class="text-2xl font-black text-white mt-1">第 ${teamId} 隊：${team.name}</h3>
+                    </div>
+                </div>
+                ${warningBanner}
+            `;
+
+            if (st === 'ice') {
+                const d = team.ice || {};
+                const m = d.timeSec != null ? Math.floor(d.timeSec / 60) : '';
+                const s = d.timeSec != null ? (d.timeSec % 60).toFixed(1) : '';
+                html += `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">創意隊名</label>
+                            <input type="text" id="f-team-name" value="${team.name === `第 ${teamId} 小隊` ? '' : team.name}" placeholder="輸入創意隊名" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">團隊隊呼</label>
+                            <input type="text" id="f-team-slogan" value="${team.slogan || ''}" placeholder="輸入簡短隊呼" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                        </div>
+                    </div>
+                    <div class="bg-[#09150e] border border-emerald-800/60 p-4 rounded-xl space-y-2.5">
+                        <div class="text-sm font-bold text-emerald-200 mb-2">全隊 3 個非外觀/性別共同點檢核：</div>
+                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c1" ${d.c1 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 1 已確認</label>
+                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c2" ${d.c2 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 2 已確認</label>
+                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c3" ${d.c3 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 3 已確認</label>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-bold text-emerald-200">破冰花費時間 (分 : 秒)</label>
+                            <button type="button" onclick="applyTimerToInput('f-min','f-sec')" class="text-sm bg-emerald-900 hover:bg-emerald-800 text-amber-300 px-3 py-1.5 rounded-lg font-bold">⏱️ 帶入碼表時間</button>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <input type="number" id="f-min" min="0" max="30" value="${m}" placeholder="分" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold text-white">
+                            <span class="font-bold text-emerald-500 text-xl">:</span>
+                            <input type="number" id="f-sec" min="0" max="59.9" step="0.1" value="${s}" placeholder="秒" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold text-white">
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's1') {
+                const d = team.s1 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">6 分鐘內成功翻正累積數量 (聖誕星數)</label>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
+                            <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
+                            <button type="button" onclick="adjVal('f-count', 1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">+1</button>
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's2') {
+                const d = team.s2 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">6 分鐘內進杯累計總分</label>
+                        <input type="number" id="f-score" min="0" value="${d.score ?? 0}" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400 mb-4">
+                        <div class="grid grid-cols-4 gap-3">
+                            <button type="button" onclick="adjVal('f-score', 10)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+10</button>
+                            <button type="button" onclick="adjVal('f-score', 20)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+20</button>
+                            <button type="button" onclick="adjVal('f-score', 30)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+30</button>
+                            <button type="button" onclick="adjVal('f-score', -10)" class="bg-red-800 hover:bg-red-700 py-3 rounded-xl font-bold text-base">-10</button>
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's3') {
+                const d = team.s3 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">同隊最高分成績 (Kahoot 總分)</label>
+                        <input type="number" id="f-score" min="0" value="${d.score ?? ''}" placeholder="例如：8540" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-4 text-center font-mono text-3xl font-black text-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">該隊最高分隊員姓名 (備註)</label>
+                        <input type="text" id="f-mvp" value="${d.mvp || ''}" placeholder="選填" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                    </div>
+                `;
+            } else if (st === 's4' || st === 's6') {
+                const d = team[st] || {};
+                const label = st === 's4' ? '成功完成 2 層撲克牌金字塔數量' : '畫蛇添足猜對題數';
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">${label}</label>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
+                            <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
+                            <button type="button" onclick="adjVal('f-count', 1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">+1</button>
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's5') {
+                const d = team.s5 || {};
+                html += `
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">獨立站立 5 秒垂直高度 (公分 cm)</label>
+                        <div class="flex gap-3">
+                            <input type="number" id="f-height" min="0" step="0.5" value="${d.height ?? ''}" placeholder="例如：45.5" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-4 text-center font-mono text-3xl font-black text-amber-400">
+                            <button type="button" onclick="document.getElementById('f-height').value = 0" class="bg-red-700 hover:bg-red-600 text-white px-5 rounded-xl font-bold text-sm md:text-base">💥 倒塌 (記 0 cm)</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // ==========================================
+        // 3. 關卡介紹頁面渲染 (選擇關卡後顯示)
         // ==========================================
         function selectIntroStage(stageKey) {
             currentIntroStage = stageKey;
@@ -623,144 +860,6 @@
             }, 1000);
         }
 
-        // ==========================================
-        // 5. 關主登錄台動態介面
-        // ==========================================
-        function initTeamSelect() {
-            const sel = document.getElementById('select-team');
-            sel.innerHTML = '';
-            for (let i = 1; i <= 12; i++) {
-                const t = appData[i];
-                const opt = document.createElement('option');
-                opt.value = i;
-                opt.textContent = `第 ${i} 隊${t.name !== `第 ${i} 小隊` ? ` (${t.name})` : ''}`;
-                sel.appendChild(opt);
-            }
-        }
-
-        function onStationChange() {
-            const st = document.getElementById('select-station').value;
-            document.getElementById('station-rule-box').innerHTML = STATION_META[st].rule;
-            document.getElementById('stand-test-box').classList.toggle('hidden', st !== 's5');
-            loadTeamStationData();
-        }
-
-        function loadTeamStationData() {
-            const st = document.getElementById('select-station').value;
-            const teamId = document.getElementById('select-team').value;
-            const team = appData[teamId];
-            const container = document.getElementById('station-form-container');
-            document.getElementById('form-feedback').textContent = '';
-
-            let html = `
-                <div class="flex justify-between items-center border-b border-emerald-800/60 pb-4">
-                    <div>
-                        <span class="text-sm text-amber-400 font-bold">${STATION_META[st].icon} ${STATION_META[st].name}</span>
-                        <h3 class="text-2xl font-black text-white mt-1">第 ${teamId} 隊：${team.name}</h3>
-                    </div>
-                </div>
-            `;
-
-            if (st === 'ice') {
-                const d = team.ice || {};
-                const m = d.timeSec != null ? Math.floor(d.timeSec / 60) : '';
-                const s = d.timeSec != null ? (d.timeSec % 60).toFixed(1) : '';
-                html += `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">創意隊名</label>
-                            <input type="text" id="f-team-name" value="${team.name === `第 ${teamId} 小隊` ? '' : team.name}" placeholder="輸入創意隊名" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
-                        </div>
-                        <div>
-                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">團隊隊呼</label>
-                            <input type="text" id="f-team-slogan" value="${team.slogan || ''}" placeholder="輸入簡短隊呼" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
-                        </div>
-                    </div>
-                    <div class="bg-[#09150e] border border-emerald-800/60 p-4 rounded-xl space-y-2.5">
-                        <div class="text-sm font-bold text-emerald-200 mb-2">全隊 3 個非外觀/性別共同點檢核：</div>
-                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c1" ${d.c1 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 1 已確認</label>
-                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c2" ${d.c2 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 2 已確認</label>
-                        <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c3" ${d.c3 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 3 已確認</label>
-                    </div>
-                    <div>
-                        <div class="flex justify-between items-center mb-2">
-                            <label class="text-sm font-bold text-emerald-200">破冰花費時間 (分 : 秒)</label>
-                            <button type="button" onclick="applyTimerToInput('f-min','f-sec')" class="text-sm bg-emerald-900 hover:bg-emerald-800 text-amber-300 px-3 py-1.5 rounded-lg font-bold">⏱️ 帶入碼表時間</button>
-                        </div>
-                        <div class="flex items-center gap-3">
-                            <input type="number" id="f-min" min="0" max="30" value="${m}" placeholder="分" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold text-white">
-                            <span class="font-bold text-emerald-500 text-xl">:</span>
-                            <input type="number" id="f-sec" min="0" max="59.9" step="0.1" value="${s}" placeholder="秒" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-center font-mono text-xl font-bold text-white">
-                        </div>
-                    </div>
-                `;
-            } else if (st === 's1') {
-                const d = team.s1 || {};
-                html += `
-                    <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">6 分鐘內成功翻正累積數量 (聖誕星數)</label>
-                        <div class="flex items-center gap-3">
-                            <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
-                            <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
-                            <button type="button" onclick="adjVal('f-count', 1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">+1</button>
-                        </div>
-                    </div>
-                `;
-            } else if (st === 's2') {
-                const d = team.s2 || {};
-                html += `
-                    <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">6 分鐘內進杯累計總分</label>
-                        <input type="number" id="f-score" min="0" value="${d.score ?? 0}" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400 mb-4">
-                        <div class="grid grid-cols-4 gap-3">
-                            <button type="button" onclick="adjVal('f-score', 10)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+10</button>
-                            <button type="button" onclick="adjVal('f-score', 20)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+20</button>
-                            <button type="button" onclick="adjVal('f-score', 30)" class="bg-emerald-700 hover:bg-emerald-600 py-3 rounded-xl font-bold text-base">+30</button>
-                            <button type="button" onclick="adjVal('f-score', -10)" class="bg-red-800 hover:bg-red-700 py-3 rounded-xl font-bold text-base">-10</button>
-                        </div>
-                    </div>
-                `;
-            } else if (st === 's3') {
-                const d = team.s3 || {};
-                html += `
-                    <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">同隊最高分成績 (Kahoot 總分)</label>
-                        <input type="number" id="f-score" min="0" value="${d.score ?? ''}" placeholder="例如：8540" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-4 text-center font-mono text-3xl font-black text-amber-400">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">該隊最高分隊員姓名 (備註)</label>
-                        <input type="text" id="f-mvp" value="${d.mvp || ''}" placeholder="選填" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
-                    </div>
-                `;
-            } else if (st === 's4' || st === 's6') {
-                const d = team[st] || {};
-                const label = st === 's4' ? '成功完成 2 層撲克牌金字塔數量' : '畫蛇添足猜對題數';
-                html += `
-                    <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">${label}</label>
-                        <div class="flex items-center gap-3">
-                            <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
-                            <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
-                            <button type="button" onclick="adjVal('f-count', 1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">+1</button>
-                        </div>
-                    </div>
-                `;
-            } else if (st === 's5') {
-                const d = team.s5 || {};
-                html += `
-                    <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">獨立站立 5 秒垂直高度 (公分 cm)</label>
-                        <div class="flex gap-3">
-                            <input type="number" id="f-height" min="0" step="0.5" value="${d.height ?? ''}" placeholder="例如：45.5" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-4 text-center font-mono text-3xl font-black text-amber-400">
-                            <button type="button" onclick="document.getElementById('f-height').value = 0" class="bg-red-700 hover:bg-red-600 text-white px-5 rounded-xl font-bold text-sm md:text-base">💥 倒塌 (記 0 cm)</button>
-                        </div>
-                    </div>
-                `;
-            }
-
-            container.innerHTML = html;
-        }
-
         function adjVal(id, delta) {
             const el = document.getElementById(id);
             const val = Math.max(0, (parseInt(el.value) || 0) + delta);
@@ -770,8 +869,36 @@
         async function submitStationScore() {
             const st = document.getElementById('select-station').value;
             const teamId = document.getElementById('select-team').value;
-            const team = appData[teamId];
             const feedbackEl = document.getElementById('form-feedback');
+            const submitBtn = document.getElementById('btn-submit-score');
+
+            // 第一次點擊前先同步雲端最新狀態，確認是否有其他關主剛上傳過此隊此關
+            if (!overwriteConfirmPending && gasUrl) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = '⏳ 檢查雲端紀錄中...';
+                await syncFromCloud(false);
+                submitBtn.disabled = false;
+            }
+
+            const team = appData[teamId];
+            const existingSummary = getStationRecordSummary(team, st);
+
+            // 若該隊該關已有成績，觸發二次確認防呆
+            if (existingSummary && !overwriteConfirmPending) {
+                overwriteConfirmPending = true;
+                submitBtn.className = 'w-full sm:w-auto bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white px-8 py-3.5 rounded-xl font-extrabold text-base transition shadow-lg animate-bounce';
+                submitBtn.textContent = `⚠️ 第 ${teamId} 隊已有成績 (${existingSummary})！再點一次確認覆蓋`;
+                feedbackEl.className = 'text-sm md:text-base font-bold text-amber-300';
+                feedbackEl.textContent = '⚠️ 偵測到重複登錄，請確認隊伍無誤後於 6 秒內再按一次按鈕覆蓋！';
+                clearTimeout(overwriteConfirmTimer);
+                overwriteConfirmTimer = setTimeout(() => {
+                    resetOverwriteGuard();
+                    feedbackEl.textContent = '';
+                }, 6000);
+                return;
+            }
+
+            resetOverwriteGuard();
 
             if (st === 'ice') {
                 const name = document.getElementById('f-team-name').value.trim();
@@ -806,16 +933,18 @@
             }
 
             saveData();
+            loadTeamStationData();
             feedbackEl.className = 'text-sm md:text-base font-bold text-emerald-400';
-            feedbackEl.textContent = `✅ 已儲存第 ${teamId} 隊 (${STATION_META[st].name}) 成績！`;
+            feedbackEl.textContent = `✅ 已儲存並上傳第 ${teamId} 隊 (${STATION_META[st].name}) 成績！`;
 
             if (gasUrl) {
                 try {
                     await fetch(gasUrl, {
                         method: 'POST',
                         mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'updateTeam', teamId, data: team })
+                        keepalive: true,
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'updateTeam', teamId: String(teamId), data: team })
                     });
                 } catch (e) { console.error(e); }
             }
@@ -982,13 +1111,22 @@
                 // 加入時間戳記參數避免瀏覽器或 GitHub Pages 快取 GET 請求
                 const fetchUrl = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
                 const res = await fetch(fetchUrl, { cache: 'no-store' });
-                const json = await res.json();
+                const text = await res.text();
+                let json = null;
+                if (text && text.trim() !== '') {
+                    try { json = JSON.parse(text); } catch (err) { json = null; }
+                }
                 const cloudData = (json && json['1']) ? json : (json && json.data && json.data['1'] ? json.data : null);
 
                 if (cloudData) {
                     appData = cloudData;
                     saveData();
+                } else {
+                    // 若雲端 A1 為空白或已被清空，則同步將本機重設為 12 隊初始空白狀態
+                    appData = createInitialData();
+                    saveData();
                 }
+                initTeamSelect();
                 document.getElementById('sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
                 document.getElementById('sync-status').textContent = '雲端同步已連線';
                 renderLeaderboard();
@@ -1021,29 +1159,33 @@
             switchTab('board');
         }
 
-        // 將全部 12 隊資料同步至雲端資料庫
-        async function syncAllTeamsToCloud(isReset = false) {
+        // 將全部 12 隊資料依序同步至雲端資料庫（避免併發請求被 Google Apps Script 漏單）
+        async function syncAllTeamsToCloud(isReset = false, onProgress = null) {
             if (!gasUrl) return;
             try {
-                // 同時發送 resetAll 動作與逐隊覆蓋更新，確保不同版本的 GAS 後端都能正確清空/覆蓋
                 if (isReset) {
+                    if (onProgress) onProgress('清空試算表中');
                     await fetch(gasUrl, {
                         method: 'POST',
                         mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'resetAll', data: appData })
+                        keepalive: true,
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'clear', clearAll: true, data: '' })
                     });
+                    return;
                 }
-                const promises = [];
                 for (let i = 1; i <= 12; i++) {
-                    promises.push(fetch(gasUrl, {
+                    if (onProgress) onProgress(i);
+                    await fetch(gasUrl, {
                         method: 'POST',
                         mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
+                        keepalive: true,
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({ action: 'updateTeam', teamId: String(i), data: appData[i] })
-                    }));
+                    });
+                    // 每次寫入間隔 200ms，確保 GAS 試算表依序穩定寫入
+                    await new Promise(r => setTimeout(r, 200));
                 }
-                await Promise.all(promises);
             } catch (e) {
                 console.error('雲端整批同步失敗', e);
             }
@@ -1055,7 +1197,7 @@
             if (!clearConfirmPending) {
                 clearConfirmPending = true;
                 btn.textContent = '⚠️ 再點一次確認清空！';
-                msg.textContent = '請於 5 秒內再次點擊「確認清空」以清除本機與雲端所有 12 隊戰績。';
+                msg.textContent = '請於 5 秒內再次點擊「確認清空」以徹底清空 Google 試算表與本機資料。';
                 msg.classList.remove('hidden');
                 setTimeout(() => {
                     clearConfirmPending = false;
@@ -1064,7 +1206,6 @@
                 return;
             }
             clearConfirmPending = false;
-            btn.textContent = '⏳ 正在清空雲端資料...';
             btn.disabled = true;
 
             appData = createInitialData();
@@ -1073,39 +1214,216 @@
             renderLeaderboard();
 
             if (gasUrl) {
+                btn.textContent = '⏳ 正在清空 Google 試算表...';
                 await syncAllTeamsToCloud(true);
             }
 
             btn.disabled = false;
             btn.textContent = '🗑️ 清空所有戰績資料';
-            msg.textContent = '✅ 已清空本機與 Google 雲端所有戰績資料！';
+            msg.textContent = '✅ 已徹底清空 Google 試算表與本機戰績資料！';
             msg.classList.remove('hidden');
             setTimeout(() => msg.classList.add('hidden'), 4000);
         }
 
-        function clearAllData() {
-            const btn = document.getElementById('btn-clear-data');
-            const msg = document.getElementById('settings-data-msg');
-            if (!clearConfirmPending) {
-                clearConfirmPending = true;
-                btn.textContent = '⚠️ 再點一次確認清空！';
-                msg.textContent = '請於 5 秒內再次點擊「確認清空」以清除所有 12 隊戰績。';
-                msg.classList.remove('hidden');
-                setTimeout(() => {
-                    clearConfirmPending = false;
-                    btn.textContent = '🗑️ 清空所有戰績資料';
-                }, 5000);
-                return;
+        // ==========================================
+        // 9. 管理者單筆成績修正與刪除功能
+        // ==========================================
+        function renderAdminEditor() {
+            adminSingleDeletePending = false;
+            clearTimeout(adminSingleDeleteTimer);
+            const delBtn = document.getElementById('btn-admin-delete-single');
+            if (delBtn) delBtn.textContent = '🗑️ 刪除此關成績 (還原未登錄)';
+
+            const teamId = document.getElementById('admin-edit-team').value || '1';
+            const st = document.getElementById('admin-edit-station').value || 'ice';
+            const team = appData[teamId];
+            const box = document.getElementById('admin-editor-box');
+            const msgEl = document.getElementById('admin-edit-msg');
+            if (msgEl) msgEl.textContent = '';
+
+            const summary = getStationRecordSummary(team, st);
+            const statusBadge = summary
+                ? `<span class="inline-block bg-emerald-900/80 border border-emerald-600 text-emerald-200 text-xs font-bold px-3 py-1 rounded-lg">目前狀態：${summary}</span>`
+                : `<span class="inline-block bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold px-3 py-1 rounded-lg">目前狀態：尚未登錄成績</span>`;
+
+            let fieldsHtml = `
+                <div class="flex flex-wrap justify-between items-center gap-2 border-b border-emerald-800/60 pb-3">
+                    <div class="font-extrabold text-white text-base">第 ${teamId} 隊 (${team.name}) ‧ ${STATION_META[st].name}</div>
+                    ${statusBadge}
+                </div>
+            `;
+
+            if (st === 'ice') {
+                const d = team.ice || {};
+                const m = d.timeSec != null ? Math.floor(d.timeSec / 60) : '';
+                const s = d.timeSec != null ? (d.timeSec % 60).toFixed(1) : '';
+                fieldsHtml += `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">創意隊名</label>
+                            <input type="text" id="adm-team-name" value="${team.name}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">團隊隊呼</label>
+                            <input type="text" id="adm-team-slogan" value="${team.slogan || ''}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-sm text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">花費時間（分）</label>
+                            <input type="number" id="adm-min" min="0" value="${m}" placeholder="分" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-base font-mono text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">花費時間（秒）</label>
+                            <input type="number" id="adm-sec" min="0" max="59.9" step="0.1" value="${s}" placeholder="秒" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-base font-mono text-white">
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's1' || st === 's4' || st === 's6') {
+                const d = team[st] || {};
+                const label = st === 's1' ? '成功翻正數量' : (st === 's4' ? '完成金字塔組數' : '猜對題數');
+                fieldsHtml += `
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-200 mb-1">${label}</label>
+                        <input type="number" id="adm-count" min="0" value="${d.count ?? 0}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-xl font-mono font-bold text-amber-300">
+                    </div>
+                `;
+            } else if (st === 's2') {
+                const d = team.s2 || {};
+                fieldsHtml += `
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-200 mb-1">進杯累計總分</label>
+                        <input type="number" id="adm-score" min="0" value="${d.score ?? 0}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-xl font-mono font-bold text-amber-300">
+                    </div>
+                `;
+            } else if (st === 's3') {
+                const d = team.s3 || {};
+                fieldsHtml += `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">Kahoot 最高分</label>
+                            <input type="number" id="adm-score" min="0" value="${d.score ?? 0}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-xl font-mono font-bold text-amber-300">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">最高分隊員備註</label>
+                            <input type="text" id="adm-mvp" value="${d.mvp || ''}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-base text-white">
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's5') {
+                const d = team.s5 || {};
+                fieldsHtml += `
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-200 mb-1">棉花糖垂直高度 (cm，倒塌填 0)</label>
+                        <input type="number" id="adm-height" min="0" step="0.5" value="${d.height ?? 0}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-xl font-mono font-bold text-amber-300">
+                    </div>
+                `;
             }
-            clearConfirmPending = false;
-            btn.textContent = '🗑️ 清空所有戰績資料';
-            appData = createInitialData();
+
+            box.innerHTML = fieldsHtml;
+        }
+
+        async function adminSaveSingleRecord() {
+            const teamId = document.getElementById('admin-edit-team').value;
+            const st = document.getElementById('admin-edit-station').value;
+            const team = appData[teamId];
+            const msgEl = document.getElementById('admin-edit-msg');
+
+            if (st === 'ice') {
+                const name = document.getElementById('adm-team-name').value.trim();
+                const slogan = document.getElementById('adm-team-slogan').value.trim();
+                const m = parseFloat(document.getElementById('adm-min').value || 0);
+                const s = parseFloat(document.getElementById('adm-sec').value || 0);
+                const timeSec = m * 60 + s;
+                if (timeSec <= 0) {
+                    msgEl.className = 'text-sm font-bold text-red-400';
+                    msgEl.textContent = '⚠️ 破冰時間必須大於 0 秒！';
+                    return;
+                }
+                team.name = name || `第 ${teamId} 小隊`;
+                team.slogan = slogan;
+                team.ice = { timeSec, c1: true, c2: true, c3: true };
+            } else if (st === 's1' || st === 's4' || st === 's6') {
+                team[st] = { count: parseInt(document.getElementById('adm-count').value || 0) };
+            } else if (st === 's2') {
+                team.s2 = { score: parseInt(document.getElementById('adm-score').value || 0) };
+            } else if (st === 's3') {
+                team.s3 = {
+                    score: parseInt(document.getElementById('adm-score').value || 0),
+                    mvp: document.getElementById('adm-mvp').value.trim()
+                };
+            } else if (st === 's5') {
+                team.s5 = { height: parseFloat(document.getElementById('adm-height').value || 0) };
+            }
+
             saveData();
             initTeamSelect();
             renderLeaderboard();
-            msg.textContent = '✅ 已清空所有戰績資料！';
-            msg.classList.remove('hidden');
-            setTimeout(() => msg.classList.add('hidden'), 3000);
+            renderAdminEditor();
+            msgEl.className = 'text-sm font-bold text-emerald-400';
+            msgEl.textContent = `✅ 已修正第 ${teamId} 隊「${STATION_META[st].shortName}」成績並同步雲端！`;
+
+            if (gasUrl) {
+                try {
+                    await fetch(gasUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        keepalive: true,
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'updateTeam', teamId: String(teamId), data: team })
+                    });
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        async function adminDeleteSingleRecord() {
+            const teamId = document.getElementById('admin-edit-team').value;
+            const st = document.getElementById('admin-edit-station').value;
+            const btn = document.getElementById('btn-admin-delete-single');
+            const msgEl = document.getElementById('admin-edit-msg');
+
+            if (!adminSingleDeletePending) {
+                adminSingleDeletePending = true;
+                btn.textContent = `⚠️ 再點一次確認刪除第 ${teamId} 隊此關成績！`;
+                msgEl.className = 'text-sm font-bold text-amber-300';
+                msgEl.textContent = '請於 5 秒內再次點擊確認刪除該單筆成績。';
+                adminSingleDeleteTimer = setTimeout(() => {
+                    adminSingleDeletePending = false;
+                    btn.textContent = '🗑️ 刪除此關成績 (還原未登錄)';
+                    msgEl.textContent = '';
+                }, 5000);
+                return;
+            }
+
+            adminSingleDeletePending = false;
+            clearTimeout(adminSingleDeleteTimer);
+            btn.textContent = '🗑️ 刪除此關成績 (還原未登錄)';
+
+            const team = appData[teamId];
+            team[st] = null;
+            if (st === 'ice') {
+                team.name = `第 ${teamId} 小隊`;
+                team.slogan = '';
+            }
+
+            saveData();
+            initTeamSelect();
+            renderLeaderboard();
+            renderAdminEditor();
+            msgEl.className = 'text-sm font-bold text-emerald-400';
+            msgEl.textContent = `✅ 已刪除第 ${teamId} 隊「${STATION_META[st].shortName}」成績並同步雲端！`;
+
+            if (gasUrl) {
+                try {
+                    await fetch(gasUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        keepalive: true,
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'updateTeam', teamId: String(teamId), data: team })
+                    });
+                } catch (e) { console.error(e); }
+            }
         }
 
         window.addEventListener('DOMContentLoaded', () => {
