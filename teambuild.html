@@ -563,8 +563,14 @@
             const st = document.getElementById('select-station').value;
             document.getElementById('station-rule-box').innerHTML = STATION_META[st].rule;
             document.getElementById('stand-test-box').classList.toggle('hidden', st !== 's5');
-            if (gasUrl) await syncFromCloud(false);
+            // 立即渲染右側輸入表單（秒開不卡頓）
             loadTeamStationData();
+            // 改在背景同步雲端最新狀態，若有更新再無縫刷新
+            if (gasUrl) {
+                syncFromCloud(false).then(() => {
+                    if (!overwriteConfirmPending) loadTeamStationData();
+                });
+            }
         }
 
         function loadTeamStationData() {
@@ -1155,7 +1161,7 @@
             }
         }
 
-        // 統一可靠的 GAS POST 寫入與驗證函式
+        // 統一可靠的 GAS 寫入與驗證函式（支援 POST + GET 雙通道備援）
         async function postToGas(payloadObj) {
             if (!gasUrl) return false;
             const bodyStr = JSON.stringify(payloadObj);
@@ -1180,10 +1186,26 @@
                     }
                 }
             } catch (e) {
-                console.warn('標準 POST 遇到跨網域限制，切換為 no-cors 備援寫入並驗證...', e);
+                console.warn('標準 POST 受限，切換為 GET 參數通道寫入...', e);
             }
 
-            // 方式 2：no-cors 備援發送 ＋ 讀取試算表驗證是否真的寫入成功
+            // 方式 2：透過 GET 查詢參數寫入（100% 避開跨網域 POST 重導向遺失 body 的問題）
+            try {
+                const sep = gasUrl.includes('?') ? '&' : '?';
+                const writeUrl = `${gasUrl}${sep}writePayload=${encodeURIComponent(bodyStr)}&t=${Date.now()}`;
+                const resGet = await fetch(writeUrl, { cache: 'no-store' });
+                const textGet = await resGet.text();
+                if (textGet) {
+                    const parsedGet = JSON.parse(textGet);
+                    if (parsedGet && (parsedGet.status === 'success' || parsedGet.status === 'cleared')) {
+                        return true;
+                    }
+                }
+            } catch (errGet) {
+                console.warn('GET 參數通道寫入失敗，嘗試最後 no-cors 備援...', errGet);
+            }
+
+            // 方式 3：no-cors 備援發送 ＋ 讀取試算表驗證
             try {
                 await fetch(gasUrl, {
                     method: 'POST',
@@ -1193,7 +1215,6 @@
                     body: bodyStr
                 });
 
-                // 等待 1.5 秒讓 Google 試算表完成寫入後，呼叫 GET 驗證
                 await new Promise(r => setTimeout(r, 1500));
                 const checkUrl = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
                 const checkRes = await fetch(checkUrl, { cache: 'no-store' });
