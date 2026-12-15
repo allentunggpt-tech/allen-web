@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>聖誕機智問答 - 節目舞台版</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX) 純前端讀取與匯出 Excel 題庫 -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <!-- Canvas Confetti 答對彩帶特效 -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      /* 聖誕深松綠 + 舞台聚光燈漸層背景 */
+      background: radial-gradient(circle at 50% 25%, #163a2e 0%, #0a1914 65%, #050d0a 100%);
+      color: #ffffff;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* 飄雪背景特效 */
+    .snowflake {
+      position: fixed;
+      top: -20px;
+      color: rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+      z-index: 1;
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      0% { transform: translateY(-5vh) rotate(0deg); }
+      100% { transform: translateY(105vh) rotate(360deg); }
+    }
+
+    /* 3-2-1 開場大倒數縮放動畫 */
+    @keyframes countdownPop {
+      0% { opacity: 0; transform: scale(2.2); }
+      25% { opacity: 1; transform: scale(0.95); }
+      85% { opacity: 1; transform: scale(1.05); }
+      100% { opacity: 0.2; transform: scale(0.85); }
+    }
+    .animate-countdown {
+      animation: countdownPop 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* 解答彈跳卡片進場動畫 */
+    @keyframes modalBounceIn {
+      0% { opacity: 0; transform: scale(0.75) translateY(20px); }
+      65% { opacity: 1; transform: scale(1.03) translateY(0); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal-bounce {
+      animation: modalBounceIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 題目進場動畫 */
+    @keyframes questionDrop {
+      0% { opacity: 0; transform: translateY(-25px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-question {
+      animation: questionDrop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 選項依序彈出動畫 */
+    @keyframes optionPop {
+      0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-opt-0 { animation: optionPop 0.35s ease-out 0.08s both; }
+    .animate-opt-1 { animation: optionPop 0.35s ease-out 0.16s both; }
+    .animate-opt-2 { animation: optionPop 0.35s ease-out 0.24s both; }
+    .animate-opt-3 { animation: optionPop 0.35s ease-out 0.32s both; }
+
+    /* 百萬大富翁：鎖定答案時的橘金閃爍懸疑特效 */
+    @keyframes finalAnswerPulse {
+      0%, 100% { 
+        box-shadow: 0 0 0 4px #ffffff, 0 0 30px #f59e0b;
+        filter: brightness(1.15);
+      }
+      50% { 
+        box-shadow: 0 0 0 6px #fde047, 0 0 50px #fbbf24;
+        filter: brightness(1.35);
+      }
+    }
+    .state-locked {
+      animation: finalAnswerPulse 0.45s infinite !important;
+      transform: scale(1.02) !important;
+      z-index: 20;
+    }
+
+    /* 答對時的綠光與放大脈衝特效 */
+    @keyframes correctReveal {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.04); }
+      100% { transform: scale(1.02); }
+    }
+    .state-correct {
+      background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+      box-shadow: 0 0 0 5px #86efac, 0 0 45px rgba(34, 197, 94, 0.85) !important;
+      animation: correctReveal 0.5s ease-out forwards;
+      z-index: 20;
+    }
+
+    /* 答錯時的左右劇烈搖晃特效 */
+    @keyframes wrongShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-12px); }
+      40% { transform: translateX(12px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+    .state-wrong {
+      background: linear-gradient(135deg, #991b1b 0%, #7f1d1d 100%) !important;
+      box-shadow: 0 0 0 4px #fca5a5, 0 0 30px rgba(239, 68, 68, 0.7) !important;
+      animation: wrongShake 0.45s ease-in-out;
+    }
+
+    /* 未被選中的淡化效果 */
+    .state-dimmed {
+      opacity: 0.22 !important;
+      filter: grayscale(75%);
+      transform: scale(0.98);
+      pointer-events: none;
+    }
+
+    /* 四大經典 Kahoot 色塊質感 */
+    .btn-red { background: linear-gradient(180deg, #e11d48 0%, #be123c 100%); box-shadow: 0 6px 0 #881337; }
+    .btn-blue { background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%); box-shadow: 0 6px 0 #1e3a8a; }
+    .btn-yellow { background: linear-gradient(180deg, #d97706 0%, #b45309 100%); box-shadow: 0 6px 0 #78350f; }
+    .btn-green { background: linear-gradient(180deg, #16a34a 0%, #15803d 100%); box-shadow: 0 6px 0 #14532d; }
+
+    .kahoot-btn {
+      transition: transform 0.15s ease, filter 0.15s ease, opacity 0.3s ease;
+    }
+    .kahoot-btn:not(:disabled):hover {
+      filter: brightness(1.1);
+      transform: translateY(-2px);
+    }
+    .kahoot-btn:not(:disabled):active {
+      transform: translateY(3px);
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between relative">
+
+  <!-- 飄雪容器 -->
+  <div id="snow-container" aria-hidden="true"></div>
+
+  <!-- ================= 頂部極簡控制列 ================= -->
+  <header class="relative z-30 flex items-center justify-between px-6 py-3 bg-black/30 backdrop-blur-sm border-b border-white/10">
+    <!-- 左側題號與進度 -->
+    <div class="flex items-center gap-3">
+      <span class="text-2xl">🎄</span>
+      <span class="font-black text-lg sm:text-xl tracking-wider text-amber-400">聖誕機智問答</span>
+      <span id="header-progress" class="hidden ml-2 px-3.5 py-1 rounded-full bg-white/15 text-white font-bold text-sm sm:text-base">
+        第 <span id="q-current" class="text-amber-300">1</span> / <span id="q-total">18</span> 題
+      </span>
+      <span id="header-score-badge" class="hidden px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold text-sm sm:text-base">
+        目前得分：<span id="header-score" class="text-amber-300 font-black">0</span> 分
+      </span>
+    </div>
+
+    <!-- 右側極簡功能按鈕 -->
+    <div class="flex items-center gap-2">
+      <!-- 音效開關 -->
+      <button onclick="toggleSound()" id="btn-sound" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold flex items-center gap-1.5 transition" title="切換音效">
+        <span id="sound-icon">🔊</span>
+        <span class="hidden sm:inline" id="sound-label">音效開</span>
+      </button>
+
+      <!-- 管理者題庫載入 (遊戲進行中自動隱藏，避免中斷) -->
+      <button id="btn-admin-open" onclick="openAdminAuth()" class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-sm font-bold flex items-center gap-1.5 transition">
+        <span>🔐</span>
+        <span>題庫管理 (<span id="pool-badge">50</span>題)</span>
+      </button>
+
+      <!-- 全螢幕按鈕 -->
+      <button onclick="toggleFullscreen()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold transition" title="全螢幕投影">
+        ⛶
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= 畫面 1：極簡待機開始畫面 ================= -->
+  <main id="screen-start" class="relative z-20 flex-grow flex flex-col items-center justify-center px-6 text-center">
+    <div class="max-w-3xl w-full space-y-8 animate-question">
+      <div class="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-red-600/80 border border-amber-300/50 text-amber-200 font-bold text-sm sm:text-base shadow-lg">
+        <span>🎅 聖誕特別企劃</span>
+        <span>•</span>
+        <span>隨機 18 題限時挑戰</span>
+      </div>
+
+      <h1 class="text-5xl sm:text-7xl font-black tracking-tight text-white drop-shadow-[0_6px_20px_rgba(0,0,0,0.6)]">
+        誰是<span class="text-amber-400">聖誕機智王</span>？
+      </h1>
+
+      <p class="text-lg sm:text-xl text-emerald-100/85 font-medium leading-relaxed">
+        題庫共 <strong id="start-total-count" class="text-amber-300 text-2xl">50</strong> 題，每次隨機抽出 <strong class="text-amber-300 text-2xl">18</strong> 題 • 每題限時 <strong class="text-rose-400 text-2xl">20</strong> 秒<br/>
+      
+      </p>
+
+      <div class="pt-4 flex items-center justify-center">
+        <button onclick="triggerReadyCountdown()" class="w-full sm:w-auto px-14 py-6 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-2xl sm:text-3xl shadow-[0_8px_0_#b45309] active:translate-y-1 transition flex items-center justify-center gap-3">
+          <span>▶</span>
+          <span>開始挑戰（隨機 18 題）</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= 畫面 1.5：關主按下開始後的 3 秒預備倒數畫面 ================= -->
+  <main id="screen-countdown" class="hidden relative z-30 flex-grow flex flex-col items-center justify-center px-6 text-center">
+    <div class="space-y-6">
+      <p class="text-2xl sm:text-3xl font-black text-amber-300 tracking-widest">
+        🎄 挑戰即將開始，請準備！
+      </p>
+      <div id="ready-count-num" class="text-[140px] sm:text-[190px] font-black leading-none text-white drop-shadow-[0_0_45px_rgba(251,191,36,0.85)]">
+        3
+      </div>
+      <p class="text-base sm:text-lg text-emerald-200/80 font-bold">
+        全程共 18 題 • 每題 20 秒作答時間
+      </p>
+    </div>
+  </main>
+
+  <!-- ================= 畫面 2：核心舞台作答畫面 ================= -->
+  <main id="screen-quiz" class="hidden relative z-20 flex-grow flex flex-col justify-between max-w-7xl w-full mx-auto px-4 sm:px-8 py-4 sm:py-5 gap-3 sm:gap-4">
+    
+    <!-- 頂部：20 秒倒數計時條與數字顯示 -->
+    <div class="flex items-center gap-4 bg-black/40 border border-white/15 rounded-2xl px-4 py-2.5 backdrop-blur-sm">
+      <div id="timer-badge" class="flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-lg sm:text-2xl shrink-0 transition-colors">
+        <span>⏱️</span>
+        <span id="timer-seconds" class="tabular-nums w-8 text-center">20</span>
+        <span class="text-xs sm:text-sm font-bold">秒</span>
+      </div>
+      <div class="flex-grow h-4 bg-slate-800/90 rounded-full overflow-hidden p-0.5 border border-white/10">
+        <div id="timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-amber-300 rounded-full transition-all duration-200" style="width: 100%;"></div>
+      </div>
+    </div>
+
+    <!-- 上方：大白框題目展示區 -->
+    <div id="question-box" class="bg-white text-slate-900 rounded-2xl sm:rounded-3xl px-6 sm:px-12 py-5 sm:py-7 shadow-[0_12px_35px_rgba(0,0,0,0.45)] border-4 border-amber-400/80 flex flex-col items-center justify-center text-center min-h-[135px] sm:min-h-[165px] relative">
+      <!-- 題型小標籤 -->
+      <span id="q-category-tag" class="absolute -top-3.5 px-4 py-0.5 rounded-full bg-red-600 text-white text-xs sm:text-sm font-black tracking-wider shadow">
+        趣味冷知識
+      </span>
+      <!-- 題目文字 -->
+      <h2 id="q-text" class="text-2xl sm:text-4xl lg:text-[40px] font-black leading-snug tracking-tight text-slate-900">
+        題目載入中...
+      </h2>
+    </div>
+
+    <!-- 中央：舞台排版間距 -->
+    <div class="flex items-center justify-center min-h-[12px]"></div>
+
+    <!-- 下方：經典紅、藍、黃、綠 2x2 大按鈕區 -->
+    <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 flex-grow max-h-[350px]">
+      
+      <!-- 選項 0：紅色三角形 ▲ -->
+      <button onclick="handleOptionClick(0)" id="opt-0" class="kahoot-btn btn-red rounded-2xl px-6 py-4 sm:py-6 flex items-center justify-between text-left group">
+        <div class="flex items-center gap-4 sm:gap-5 pr-3">
+          <span class="text-white text-2xl sm:text-3xl shrink-0 drop-shadow">▲</span>
+          <span id="opt-label-0" class="text-xl sm:text-3xl font-black text-white leading-snug drop-shadow-sm">選項 A</span>
+        </div>
+        <!-- 右側圓圈指示器 (比照圖 1) -->
+        <div id="opt-circle-0" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full border-4 border-white/80 flex items-center justify-center shrink-0 transition-all bg-black/15">
+          <span id="opt-check-0" class="hidden text-2xl sm:text-3xl font-black text-white">✔</span>
+        </div>
+      </button>
+
+      <!-- 選項 1：藍色菱形 ◆ -->
+      <button onclick="handleOptionClick(1)" id="opt-1" class="kahoot-btn btn-blue rounded-2xl px-6 py-4 sm:py-6 flex items-center justify-between text-left group">
+        <div class="flex items-center gap-4 sm:gap-5 pr-3">
+          <span class="text-white text-2xl sm:text-3xl shrink-0 drop-shadow">◆</span>
+          <span id="opt-label-1" class="text-xl sm:text-3xl font-black text-white leading-snug drop-shadow-sm">選項 B</span>
+        </div>
+        <div id="opt-circle-1" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full border-4 border-white/80 flex items-center justify-center shrink-0 transition-all bg-black/15">
+          <span id="opt-check-1" class="hidden text-2xl sm:text-3xl font-black text-white">✔</span>
+        </div>
+      </button>
+
+      <!-- 選項 2：黃色圓形 ● -->
+      <button onclick="handleOptionClick(2)" id="opt-2" class="kahoot-btn btn-yellow rounded-2xl px-6 py-4 sm:py-6 flex items-center justify-between text-left group">
+        <div class="flex items-center gap-4 sm:gap-5 pr-3">
+          <span class="text-white text-2xl sm:text-3xl shrink-0 drop-shadow">●</span>
+          <span id="opt-label-2" class="text-xl sm:text-3xl font-black text-white leading-snug drop-shadow-sm">選項 C</span>
+        </div>
+        <div id="opt-circle-2" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full border-4 border-white/80 flex items-center justify-center shrink-0 transition-all bg-black/15">
+          <span id="opt-check-2" class="hidden text-2xl sm:text-3xl font-black text-white">✔</span>
+        </div>
+      </button>
+
+      <!-- 選項 3：綠色正方形 ■ -->
+      <button onclick="handleOptionClick(3)" id="opt-3" class="kahoot-btn btn-green rounded-2xl px-6 py-4 sm:py-6 flex items-center justify-between text-left group">
+        <div class="flex items-center gap-4 sm:gap-5 pr-3">
+          <span class="text-white text-2xl sm:text-3xl shrink-0 drop-shadow">■</span>
+          <span id="opt-label-3" class="text-xl sm:text-3xl font-black text-white leading-snug drop-shadow-sm">選項 D</span>
+        </div>
+        <div id="opt-circle-3" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full border-4 border-white/80 flex items-center justify-center shrink-0 transition-all bg-black/15">
+          <span id="opt-check-3" class="hidden text-2xl sm:text-3xl font-black text-white">✔</span>
+        </div>
+      </button>
+
+    </div>
+  </main>
+
+  <!-- ================= 揭曉答案後的「中央大卡片彈跳解答窗 (停留5秒自動下一題)」 ================= -->
+  <div id="result-popup-modal" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6">
+    <div id="result-popup-card" class="max-w-2xl w-full bg-slate-900 border-4 border-emerald-400 rounded-3xl p-7 sm:p-10 shadow-[0_25px_70px_rgba(0,0,0,0.85)] text-center space-y-5 animate-modal-bounce relative overflow-hidden">
+      
+      <!-- 頂部 5 秒自動倒數進度條 -->
+      <div class="absolute top-0 inset-x-0 h-2 bg-slate-800">
+        <div id="auto-next-bar" class="h-full bg-amber-400 transition-all duration-100" style="width: 100%;"></div>
+      </div>
+
+      <!-- 大圖示與答對/答錯標題 -->
+      <div class="space-y-2 pt-1">
+        <div id="popup-icon" class="text-6xl sm:text-7xl drop-shadow-lg">🎉</div>
+        <h3 id="popup-status-title" class="text-3xl sm:text-5xl font-black tracking-wide text-emerald-400">
+          恭喜答對！+1,000 分
+        </h3>
+        <div id="popup-score-detail" class="hidden inline-block px-4 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-sm sm:text-base font-bold">
+          基礎 500 + 速度獎勵 500（耗時 0.0 秒）
+        </div>
+      </div>
+
+      <!-- 正確答案提示框 -->
+      <div class="bg-slate-950/90 border border-white/15 rounded-2xl px-5 py-4 space-y-2">
+        <div class="text-xs sm:text-sm font-bold text-slate-400 tracking-widest">CORRECT ANSWER • 正確解答</div>
+        <div id="popup-answer-text" class="text-2xl sm:text-3xl font-black text-amber-400">
+          B. 袋熊
+        </div>
+      </div>
+
+      <!-- 題目趣味解說 -->
+      <div class="bg-white/5 rounded-2xl px-6 py-4 text-left sm:text-center">
+        <p id="popup-explanation-text" class="text-slate-100 text-lg sm:text-xl font-medium leading-relaxed">
+          解析說明內容...
+        </p>
+      </div>
+
+      <!-- 底部 5 秒自動跳轉倒數提示 -->
+      <div class="pt-1 flex items-center justify-center gap-3 text-sm sm:text-base font-bold text-amber-300/90">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+        <span>將於 <span id="auto-next-sec" class="text-xl font-black text-white">5</span> 秒後自動進入<span id="popup-next-dest">下一題</span>...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 畫面 3：全部 18 題結束得分結算畫面 ================= -->
+  <main id="screen-end" class="hidden relative z-20 flex-grow flex flex-col items-center justify-center px-6 text-center">
+    <div class="max-w-2xl w-full bg-slate-900/90 border-2 border-amber-400/70 rounded-3xl p-8 sm:p-12 shadow-2xl space-y-6 animate-question">
+      <div class="text-6xl sm:text-7xl">🏆</div>
+      <h2 class="text-3xl sm:text-5xl font-black text-amber-400 tracking-wide">18 題挑戰完成！</h2>
+
+      <!-- 最終得分大看板 -->
+      <div class="bg-slate-950/80 border border-amber-400/30 rounded-2xl py-6 px-4 space-y-2">
+        <div class="text-sm sm:text-base font-bold text-slate-400 tracking-widest">FINAL SCORE • 最終總得分</div>
+        <div class="flex items-baseline justify-center gap-2">
+          <span id="end-score-num" class="text-6xl sm:text-8xl font-black text-emerald-400 tabular-nums drop-shadow-[0_0_25px_rgba(52,211,153,0.5)]">0</span>
+          <span class="text-2xl sm:text-3xl font-black text-slate-400">分</span>
+        </div>
+        <div class="text-base sm:text-lg font-bold text-slate-300">
+          共答對 <span id="end-correct-count" class="text-amber-300 font-black">0</span> / <span id="end-total-q">18</span> 題（滿分 <span id="end-max-score">18,000</span> 分）
+        </div>
+        <div id="end-rank-title" class="pt-2 text-lg sm:text-2xl font-black text-amber-300">
+          🎅 聖誕冷知識大師！
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <button onclick="exitToStart()" class="px-10 py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xl shadow-[0_6px_0_#b45309] active:translate-y-1 transition">
+          🔄 返回主畫面（準備下一組）
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= 彈窗：管理者密碼鎖 ================= -->
+  <div id="modal-auth" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-amber-400/50 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-amber-400">🔐 管理者題庫鎖</h3>
+        <button onclick="closeModal('modal-auth')" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+      </div>
+      <p class="text-sm text-slate-300">請輸入管理者密碼（預設：<code class="text-amber-300">1234</code>）</p>
+      <input type="password" id="admin-pwd-input" placeholder="輸入密碼..." onkeydown="if(event.key==='Enter') checkAdminPwd()" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-white text-center text-xl tracking-widest" />
+      <p id="auth-err-msg" class="hidden text-xs text-rose-400 text-center font-bold">密碼錯誤，請再試一次！</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('modal-auth')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-bold">取消</button>
+        <button onclick="checkAdminPwd()" class="px-5 py-2 rounded-xl bg-amber-400 text-slate-950 text-sm font-black">解鎖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 彈窗：管理者 Excel 匯入後台 ================= -->
+  <div id="modal-admin" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border-2 border-amber-400/60 rounded-2xl max-w-3xl w-full p-6 space-y-5 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
+        <h3 class="text-xl font-black text-amber-400">📂 Excel 題庫匯入與管理</h3>
+        <button onclick="closeModal('modal-admin')" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="overflow-y-auto space-y-4 pr-1 flex-grow">
+        <!-- Excel 匯入與範本下載 -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-white text-sm">支援格式：A欄題目 ｜ B~E欄四個選項 ｜ F欄正解(A/B/C/D) ｜ G欄解析</span>
+            <button onclick="exportExcelTemplate()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">
+              📥 下載目前題庫 Excel 範本
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <label class="flex-grow cursor-pointer border-2 border-dashed border-slate-700 hover:border-amber-400 rounded-xl p-4 text-center transition">
+              <input type="file" accept=".xlsx, .xls, .csv" onchange="importExcelFile(event)" class="hidden" />
+              <div class="text-amber-400 font-bold text-sm">點擊選擇 Excel 檔案 (.xlsx / .csv) 載入</div>
+              <div id="import-msg" class="text-xs text-slate-400 mt-1">匯入後將自動覆蓋並儲存於本機瀏覽器</div>
+            </label>
+            <button onclick="restoreDefault50()" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-rose-950 text-slate-300 hover:text-rose-300 text-xs font-bold shrink-0">
+              還原內建 50 題
+            </button>
+          </div>
+        </div>
+
+        <!-- 題庫清單預覽 -->
+        <div class="border border-slate-800 rounded-xl overflow-hidden">
+          <div class="bg-slate-950 px-4 py-2 text-xs font-bold text-amber-300 flex justify-between">
+            <span>目前題庫預覽（共 <span id="admin-q-count">50</span> 題）</span>
+            <span>修改密碼：<input type="text" id="new-admin-pwd" value="1234" class="w-20 px-2 py-0.5 bg-slate-800 border border-slate-700 rounded text-white text-center" onchange="updatePassword(this.value)" /></span>
+          </div>
+          <div class="max-h-60 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900 text-slate-400 sticky top-0">
+                <tr>
+                  <th class="p-2.5 w-10">#</th>
+                  <th class="p-2.5">題目</th>
+                  <th class="p-2.5 w-14 text-center">正解</th>
+                  <th class="p-2.5">選項內容</th>
+                </tr>
+              </thead>
+              <tbody id="admin-table-body" class="divide-y divide-slate-800 text-slate-300"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-right border-t border-slate-800 pt-3 shrink-0">
+        <button onclick="closeModal('modal-admin')" class="px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">
+          完成並關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-slate-900 border border-amber-400 text-amber-300 font-bold text-sm shadow-2xl">
+    提示訊息
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 內建 50 題趣味冷知識 & 腦筋急轉彎題庫
+    // =========================================================================
+    const DEFAULT_50_QUESTIONS = [
+      { category: "趣味冷知識", question: "哪一種動物的便便是「正立方體（骰子狀）」的，目的是為了防止便便滾走、用來標記領地？", options: ["樹懶", "袋熊", "鴨嘴獸", "水豚"], answer: 1, explanation: "澳洲袋熊的腸道彈性不均，能將糞便擠壓成方塊狀，堆疊在岩石上不會滾落。" },
+      { category: "趣味冷知識", question: "知名洋芋片品牌「品客（Pringles）」的創辦人之一 Fredric Baur 過世後，他的部分骨灰被存放在哪裡？", options: ["美國國會圖書館", "一個品客洋芋片罐子裡", "肯德基創辦人的墓旁", "太空總署的紀念碑中"], answer: 1, explanation: "他對自己設計的圓筒罐極為自豪，家人依照遺願買了一罐原味品客將部分骨灰裝入下葬。" },
+      { category: "趣味冷知識", question: "世界上第一台「網路攝影機（Webcam）」當初發明的唯一用途是什麼？", options: ["監控停車場防盜", "觀看咖啡壺裡的咖啡煮好了沒", "觀察實驗室裡的老鼠", "直播大學校園的風景"], answer: 1, explanation: "1991年劍橋大學研究人員懶得走下樓才發現咖啡壺是空的，便架設鏡頭即時監看咖啡壺。" },
+      { category: "趣味冷知識", question: "在牛津大學正式成立並開始授課時，下列哪個歷史事件「還沒有」發生？", options: ["中國秦始皇統一六國", "埃及金字塔建造", "阿茲特克帝國建立", "羅馬帝國滅亡"], answer: 2, explanation: "牛津大學約於 1096 年開始教學，而阿茲特克帝國直到 1428 年才正式建立，相差了三百多年。" },
+      { category: "趣味冷知識", question: "連鎖速食店「麥當勞」在 2014 年曾推出過一種新口味食物，但因為「小孩覺得太難吃」而宣告失敗，這是什麼食物？", options: ["泡泡糖口味的花椰菜", "巧克力口味的薯條", "草莓口味的漢堡排", "芥末口味的蘋果派"], answer: 0, explanation: "麥當勞曾試圖用泡泡糖口味讓小孩愛吃花椰菜，結果反應極差。" },
+      { category: "趣味冷知識", question: "人體全身上下「唯一沒有血液供應」、直接從空氣中獲取氧氣的器官部位是哪裡？", options: ["指甲床", "眼角膜", "耳垂軟骨", "牙釉質"], answer: 1, explanation: "眼角膜必須保持完全透明以利光線穿透，因此沒有血管分布。" },
+      { category: "趣味冷知識", question: "「紅蘿蔔能改善夜盲症、讓視力變超好」這個廣為流傳的說法，最初其實是誰散播的假消息？", options: ["美國農業部為了消化過剩農產", "英國皇家空軍為了掩飾雷達技術", "迪士尼為了宣傳兔寶寶卡通", "德國眼科醫學會的誤判"], answer: 1, explanation: "二戰期間英軍夜間擊落許多德軍戰機，為隱瞞「機載雷達」的機密，對外宣稱飛行員吃了很多紅蘿蔔才視力驚人。" },
+      { category: "趣味冷知識", question: "如果你把一罐「普通可樂」和一罐「無糖零卡可樂」同時放進水裡，會發生什麼事？", options: ["兩罐都會沉下去", "兩罐都會浮起來", "普通可樂沉下去，零卡可樂浮起來", "零卡可樂沉下去，普通可樂浮起來"], answer: 2, explanation: "普通可樂含有約 35～39 克的糖，密度大於水會下沉；零卡可樂使用微量代糖，整體密度小於水會浮起。" },
+      { category: "趣味冷知識", question: "樂高（LEGO）公司除了是全球最大的玩具製造商之外，它同時也是全球產量最大的什麼產品製造商？", options: ["輪胎", "電池", "螺絲起子", "塑膠吸管"], answer: 0, explanation: "樂高每年製造超過 3 億個迷你玩具輪胎，數量遠超普利司通、米其林等真車輪胎大廠。" },
+      { category: "趣味冷知識", question: "蘇格蘭的「官方國獸（National Animal）」是什麼？", options: ["尼斯湖水怪", "蘇格蘭摺耳貓", "獨角獸", "高地牛"], answer: 2, explanation: "在凱爾特神話中，獨角獸象徵純潔、高貴與不可征服的勇氣，14世紀起即成為蘇格蘭皇家紋章象徵。" },
+      { category: "趣味冷知識", question: "連鎖披薩店「達美樂（Domino's）」LOGO 上面的三個圓點，原本代表什麼意義？", options: ["披薩上的三片義式臘腸", "創辦人最初擁有的三家店面", "番茄、起司、麵皮三種原料", "30 分鐘內送達的承諾"], answer: 1, explanation: "原本計畫每開一家新店就加一個點，但後來展店太快便永遠保留了這三個點。" },
+      { category: "趣味冷知識", question: "太空人在執行任務、處於無重力狀態的太空中時，無法做出下列哪一個生理動作？", options: ["打嗝", "流眼淚（淚水滑落）", "放屁", "流汗"], answer: 1, explanation: "太空人依然會分泌淚液，但因為沒有重力，眼淚不會「流」下來，而是會聚集成一顆水球黏在眼眶上。" },
+      { category: "趣味冷知識", question: "我們常吃的「香蕉」在植物學分類上屬於「漿果（Berry）」，那麼下列哪一種水果「不屬於」漿果？", options: ["西瓜", "奇異果", "草莓", "番茄"], answer: 2, explanation: "植物學上由單一子房發育而成才叫漿果（香蕉、西瓜、番茄都是），草莓屬於「聚合果」，表面的芝麻點才是真正的果實。" },
+      { category: "趣味冷知識", question: "任天堂（Nintendo）在 1889 年剛創立時，主要販售的商品是什麼？", options: ["蒸汽火車模型", "手工花札紙牌", "機械發條玩具", "留聲機唱片"], answer: 1, explanation: "山內房治郎最初在京都創立「任天堂骨牌」，專門生產手工繪製的花札紙牌。" },
+      { category: "趣味冷知識", question: "世界上「最短的商業定期航班」位於蘇格蘭的兩個小島之間，整趟飛行時間大約只需要多久？", options: ["1 分半鐘", "8 分鐘", "15 分鐘", "22 分鐘"], answer: 0, explanation: "從韋斯特雷（Westray）飛往帕帕韋斯特雷（Papa Westray），距離僅 2.7 公里，順風時最快只需 53 秒。" },
+      { category: "趣味冷知識", question: "鯊魚在地球上已經存在了超過 4 億年，這個時間比下列哪一種事物出現的時間還要早？", options: ["陸地上的樹木", "海洋裡的珊瑚", "昆蟲", "水母"], answer: 0, explanation: "鯊魚約在 4.2 億年前出現，而地球上最早的樹木（古羊齒）大約在 3.5 億年前才演化出來。" },
+      { category: "趣味冷知識", question: "《海賊王》作者尾田榮一郎在家鄉熊本市區設立了草帽海賊團銅像，其中「索隆」的銅像被刻意設計成面向哪裡？", options: ["面向大海", "面向東京鐵塔", "面向完全相反的錯誤方向（迷路）", "面向魯夫銅像的背面"], answer: 2, explanation: "呼應索隆「超級大路痴」的設定，當地粉絲還特地幫他調整了朝向錯誤方位的梗。" },
+      { category: "趣味冷知識", question: "在古羅馬時期，人們曾經用哪一種意想不到的液體當作「漱口水」來美白牙齒？", options: ["葡萄酒混橄欖油", "人類的尿液", "蝸牛黏液", "火山灰水"], answer: 1, explanation: "尿液中含有氨（阿摩尼亞），具有強效的去污與漂白作用，當時甚至還為此課徵「尿稅」。" },
+      { category: "趣味冷知識", question: "電腦鍵盤最上方那一排「F1 到 F12」按鍵中的「F」，英文全稱是什麼？", options: ["Fast（快速）", "Function（功能）", "Fix（修復）", "Format（格式）"], answer: 1, explanation: "Function keys，功能鍵。" },
+      { category: "趣味冷知識", question: "「章魚」為了適應深海高壓與低氧環境，牠的身體裡一共有幾顆心臟？", options: ["1 顆", "2 顆", "3 顆", "5 顆"], answer: 2, explanation: "兩顆鰓心負責將血液泵入鰓部進行氣體交換，一顆體心負責將含氧血輸送到全身。" },
+      { category: "趣味冷知識", question: "迪士尼經典動畫《獅子王》中，主角「辛巴（Simba）」這個名字在東非史瓦希里語中是什麼意思？", options: ["國王", "獅子", "勇氣", "太陽"], answer: 1, explanation: "Simba 就是「獅子」的意思；而反派刀疤 Scar 原名 Taka 則是「垃圾」的意思。" },
+      { category: "趣味冷知識", question: "在台灣，如果有人在超商或餐廳「吃霸王餐」不付錢，通常最常構成刑法上的哪一項罪名？", options: ["竊盜罪", "詐欺得利罪", "侵占罪", "搶奪罪"], answer: 1, explanation: "明知沒錢卻假裝要消費、使店家陷於錯誤而提供餐點服務，實務上多以《刑法》第 339 條第 2 項詐欺得利罪論處。" },
+      { category: "趣味冷知識", question: "知名品牌「IKEA（宜家家居）」的名稱是由創辦人姓名與家鄉縮寫組成的，其中的「E」代表什麼？", options: ["Europe（歐洲）", "Elmtaryd（創辦人成長的農場名字）", "Easy（簡單組裝）", "Economy（經濟實惠）"], answer: 1, explanation: "I 和 K 是創辦人 Ingvar Kamprad 姓名縮寫，E 是農場 Elmtaryd，A 是家鄉村莊 Agunnaryd。" },
+      { category: "趣味冷知識", question: "蜜蜂在飛行時，翅膀每秒鐘大約會拍動幾次？", options: ["20 次", "80 次", "200 次", "1,000 次"], answer: 2, explanation: "每秒約 200 到 230 次，這也是我們聽到蜜蜂發出「嗡嗡聲」的原因。" },
+      { category: "趣味冷知識", question: "世界上第一個獲得「沙烏地阿拉伯公民身分」的機器人叫什麼名字？", options: ["艾莉卡（Erica）", "蘇菲亞（Sophia）", "阿西莫（ASIMO）", "佩珀（Pepper）"], answer: 1, explanation: "2017 年由香港漢森機器人公司開發的類人機器人 Sophia 獲得沙國公民身分，引發全球熱議。" },
+      { category: "趣味冷知識", question: "在撲克牌的四張「老K（King）」中，唯一一張「沒有留小鬍子」的是哪一個花色？", options: ["黑桃 K", "紅心 K", "方塊 K", "梅花 K"], answer: 1, explanation: "傳說雕刻師在製作木刻版時不小心把紅心 K（原型為查理七世）的小鬍子刮掉了，從此沿用至今。" },
+      { category: "趣味冷知識", question: "現代人常用的「無痕瀏覽（Incognito Mode）」神秘人圖示功能，最初在開發團隊內部被戲稱為什麼？", options: ["特務模式", "色情模式（Porn Mode）", "幽靈模式", "禮物模式"], answer: 1, explanation: "連 Google 與微軟工程師都曾公開承認，大家開無痕最常做的事就是看成人內容或偷偷買驚喜禮物。" },
+      { category: "趣味冷知識", question: "哪一種動物的指紋與人類的指紋「極為相似」，甚至在犯罪現場連專業鑑識人員都可能誤判？", options: ["浣熊", "無尾熊", "貓熊", "狐獴"], answer: 1, explanation: "無尾熊為了抓握尤加利樹枝，演化出與人類幾乎一模一樣的指紋紋路。" },
+      { category: "趣味冷知識", question: "可口可樂（Coca-Cola）剛發明並上市的時候，最初其實是作為什麼產品在藥局販售的？", options: ["止咳糖漿", "治療頭痛與提神的藥水", "助消化胃藥", "兒童維他命飲品"], answer: 1, explanation: "1886 年藥劑師約翰·彭伯頓發明了這款含有古柯葉萃取物與可樂果的糖漿，主打消除疲勞與緩解頭痛。" },
+      { category: "趣味冷知識", question: "飛機上的「黑盒子（飛行紀錄器）」為了在失事後容易被搜救人員發現，實際上外觀是什麼顏色的？", options: ["黑色", "亮橘色", "螢光黃", "銀白色"], answer: 1, explanation: "「黑盒子」是俗稱，本體漆成高能見度的亮橘色並貼有反光條。" },
+      { category: "趣味冷知識", question: "下列哪一個國家「沒有」任何一條天然河流？", options: ["蒙古", "沙烏地阿拉伯", "瑞士", "秘魯"], answer: 1, explanation: "沙烏地阿拉伯境內沒有任何常年流淌的天然河流，水資源主要依賴地下水與海水淡化。" },
+      { category: "趣味冷知識", question: "電影《駭客任務（The Matrix）》開頭那串經典的綠色數位雨代碼，其實是設計師掃描了哪一本書的文字製作出來的？", options: ["聖經", "太太的日本壽司食譜", "量子力學教科書", "電話簿"], answer: 1, explanation: "藝術指導 Simon Whiteley 掃描了日籍妻子的日本料理食譜，並將假名與漢字鏡像翻轉做成代碼雨。" },
+      { category: "趣味冷知識", question: "根據金氏世界紀錄，人類歷史上「打嗝持續時間最長」的紀錄保持人，一共連續打了多久？", options: ["2 年", "15 年", "68 年", "85 年"], answer: 2, explanation: "美國人 Charles Osborne 從 1922 年開始打嗝，直到 1990 年才停止，整整打了 68 年。" },
+      { category: "趣味冷知識", question: "我們常吃的「白巧克力」嚴格來說並不算真正的巧克力，因為它的成分中「完全不含有」哪一種原料？", options: ["可可脂", "可可固形物（可可粉）", "卵磷脂", "乳脂"], answer: 1, explanation: "白巧克力僅使用可可豆榨出的「可可脂」，不含深色的可可固形物，因此呈現象牙白色。" },
+      { category: "趣味冷知識", question: "著名的「鐵達尼號」在 1912 年沉沒時，船上發生了什麼令人驚訝的巧合？", options: ["船上沒有配備任何望遠鏡給瞭望員", "船長剛好在當天生日", "船上載滿了黃金準備運往美國", "當天是這艘船的回程航線"], answer: 0, explanation: "負責保管瞭望台望遠鏡鑰匙的二副在出發前臨時被調職，忘了把鑰匙交接出去，導致瞭望員只能靠肉眼看冰山。" },
+      { category: "腦筋急轉彎", question: "一個沒有穿雨衣、也沒撐傘的人走在暴雨中，結果身上衣服全濕透了，但「頭髮卻一根都沒有濕」，為什麼？", options: ["他跑得比雨滴還快", "他是個光頭", "他頂著一個臉盆", "雨剛好停在他頭頂上方"], answer: 1, explanation: "既然一根頭髮都沒有，當然不會濕！" },
+      { category: "腦筋急轉彎", question: "小明把一顆生雞蛋從 10 公尺高的地方往下丟，雞蛋墜落了 9 公尺卻完全沒有破，為什麼？", options: ["下面鋪了厚厚的海綿墊", "因為它還有最後 1 公尺才落地", "這是一顆鴕鳥蛋", "雞蛋綁了降落傘"], answer: 1, explanation: "墜落 9 公尺時還在半空中，還沒撞到地板呢！" },
+      { category: "腦筋急轉彎", question: "在一場正式的國際西洋棋比賽中，兩位選手同時下完了 5 盤棋，且每一盤都沒有和局，結果「兩個人都贏了 5 盤」，這是怎麼回事？", options: ["裁判計分系統出錯", "他們兩個人並不是跟彼此對戰", "其中一盤算雙倍積分", "他們在玩雙打賽"], answer: 1, explanation: "他們各自在跟不同的對手下棋。" },
+      { category: "腦筋急轉彎", question: "什麼東西「你越洗它，它反而變得越髒」？", options: ["洗衣機", "肥皂", "水", "昨天穿的襪子"], answer: 2, explanation: "水用來洗東西之後，水本身就變髒了。" },
+      { category: "腦筋急轉彎", question: "一位醫生給了你 3 顆藥丸，囑咐你「每隔半小時吃一顆」，請問你從吃下第一顆開始，全部吃完總共需要花多久時間？", options: ["1 小時", "1 個半小時", "2 小時", "半小時"], answer: 0, explanation: "第 0 分鐘吃第 1 顆，第 30 分鐘吃第 2 顆，第 60 分鐘（1小時）吃第 3 顆。" },
+      { category: "腦筋急轉彎", question: "有一輛公車，起站上來 10 個人；第二站下去 3 個人、上來 5 個人；第三站下去 4 個人、上來 2 個人；第四站下去 6 個人、上來 1 個人。請問這輛公車總共停了幾站？", options: ["3 站", "4 站", "5 站", "15 站"], answer: 1, explanation: "題目都直接告訴你「起站、第二站、第三站、第四站」了，別忙著算人數！" },
+      { category: "腦筋急轉彎", question: "一個人走進一間漆黑的房間，手裡只有一根火柴。房間裡有一盞煤油燈、一個暖爐和一根蠟燭，請問他「最應該先點燃」哪一樣東西？", options: ["蠟燭", "煤油燈", "暖爐", "火柴"], answer: 3, explanation: "不先把「火柴」點燃，其他什麼都點不著。" },
+      { category: "腦筋急轉彎", question: "什麼東西「屬於你，但別人使用它的次數卻比你自己還要多」？", options: ["你的手機號碼", "你的名字", "你的銀行帳號", "你的 Wi-Fi 密碼"], answer: 1, explanation: "平常都是別人在叫你的名字，你自己很少叫自己。" },
+      { category: "腦筋急轉彎", question: "有一對雙胞胎兄弟在同一年、同一月、同一日出生，而且是同父同母，但他們卻說自己「不是雙胞胎」，為什麼？", options: ["其中一個是領養的", "他們其實是三胞胎（或四胞胎）的其中兩人", "他們在跨時區飛機上出生", "戶政事務所登記錯誤"], answer: 1, explanation: "同胎生了三個以上，所以他們是三胞胎！" },
+      { category: "腦筋急轉彎", question: "在什麼情況下，「2 + 2」的結果會等於「5」？", options: ["在二進位制裡", "在算錯的時候", "在四捨五入的條件下", "在愛因斯坦相對論裡"], answer: 1, explanation: "腦筋急轉彎經典題，就是單純算錯的時候！" },
+      { category: "腦筋急轉彎", question: "哪一種「門」是永遠都關不上的？", options: ["旋轉門", "球門", "電動門", "羅生門"], answer: 1, explanation: "足球場或曲棍球場的「球門」是沒有門板的，永遠關不上。" },
+      { category: "腦筋急轉彎", question: "兩位爸爸和兩位兒子一起去釣魚，結果每個人都剛好釣到 1 條魚，但水桶裡總共卻只有 3 條魚，為什麼？", options: ["有一條魚跳回水裡了", "他們是祖孫三代（爺爺、爸爸、兒子）", "其中兩人共用一條魚", "有一條是假魚"], answer: 1, explanation: "祖孫三代總共只有 3 個人，其中「爸爸」同時具備兒子與爸爸的雙重身分。" },
+      { category: "腦筋急轉彎", question: "什麼東西「有頭、有尾，但完全沒有身體」？", options: ["蝌蚪", "硬幣", "蛇", "彗星"], answer: 1, explanation: "硬幣有正面（人頭 Head）和反面（Tail），中間沒有身體。" },
+      { category: "腦筋急轉彎", question: "一個人從 20 層樓高的窗戶跳下來，卻毫髮無傷地站起來拍拍屁股走了，為什麼？", options: ["他是特技演員", "他是從一樓的窗戶跳下來的", "樓下剛好有貨車經過", "他穿了防摔衣"], answer: 1, explanation: "這棟大樓雖然有 20 層樓高，但他是從「1 樓」的窗戶跳下來的。" },
+      { category: "腦筋急轉彎", question: "哪個英文字母是「所有水手與海盜最喜歡的」？", options: ["P（Pirate）", "C（聽起來像 Sea 大海）", "R（海盜經典口頭禪 Arrr!）", "W（Water）"], answer: 1, explanation: "英文諧音梗，字母 C 的發音與 Sea（大海）完全相同！" }
+    ];
+
+    // =========================================================================
+    // 2. 狀態變數與本地儲存
+    // =========================================================================
+    const STORAGE_KEY_Q = 'stage_quiz_questions_v1';
+    const STORAGE_KEY_PWD = 'stage_quiz_pwd_v1';
+    const QUESTIONS_PER_GAME = 18; // 每次隨機抽出 18 題
+    const TIME_LIMIT_SEC = 20;     // 每題限制 20 秒
+    const BASE_POINTS = 500;       // 答對基礎分 500 分
+    const MAX_SPEED_BONUS = 500;   // 最快答題速度加乘最高 +500 分 (單題最高 1,000 分)
+
+    let questionBank = [];
+    let adminPassword = '1234';
+    let activeQuestions = [];
+    let currentIndex = 0;
+    let totalScore = 0;            // 累積總得分 (最高 18,000 分)
+    let correctCount = 0;          // 累積答對題數
+    let isLockedOrRevealed = false; // 防止連點
+    let isGameRunning = false;      // 遊戲進行中鎖定狀態
+    let soundOn = true;
+    let audioCtx = null;
+
+    let questionTimer = null;
+    let questionStartTime = 0;
+    let timeLeft = TIME_LIMIT_SEC;
+    let autoNextTimer = null; // 解答彈窗 5 秒自動跳轉計時器
+
+    // =========================================================================
+    // 3. 舞台級合成音效引擎 (倒數音效、鎖定心跳音、答對歡呼和弦、答錯/逾時音效)
+    // =========================================================================
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playStageSound(type) {
+      if (!soundOn) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (type === 'ready_beep') {
+          // 3-2-1 倒數提示音
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'ready_go') {
+          // GO! 起跑高音
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1046.5, now);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        } else if (type === 'tick_urgent') {
+          // 最後 5 秒急促滴答聲
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, now);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === 'lock') {
+          // 百萬大富翁：定格鎖定懸疑低音心跳 (咚-咚!)
+          [0, 0.28].forEach((offset, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(i === 0 ? 110 : 146.83, now + offset);
+            gain.gain.setValueAtTime(0.28, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.25);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.25);
+          });
+        } else if (type === 'correct') {
+          // 華麗答對和弦
+          const freqs = [523.25, 659.25, 783.99, 1046.5];
+          freqs.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.06);
+            gain.gain.setValueAtTime(0.2, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.45);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.06);
+            osc.stop(now + idx * 0.06 + 0.45);
+          });
+        } else if (type === 'wrong') {
+          // 答錯或時間到低沉滑音
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(200, now);
+          osc.frequency.linearRampToValueAtTime(110, now + 0.45);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.48);
+        } else if (type === 'next') {
+          // 出題切換音效
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880, now + 0.07);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      document.getElementById('sound-icon').textContent = soundOn ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = soundOn ? '音效開' : '靜音';
+    }
+
+    // 答對或通關時的彩帶噴發特效（含安全防護避免套件未載入時報錯）
+    function fireConfetti() {
+      try {
+        if (typeof confetti === 'function') {
+          confetti({
+            particleCount: 90,
+            spread: 75,
+            origin: { y: 0.6 },
+            zIndex: 60
+          });
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 5. 核心開局倒數、隨機 18 題出題、20 秒倒數與揭曉流程
+    // =========================================================================
+    function showScreen(id) {
+      ['screen-start', 'screen-countdown', 'screen-quiz', 'screen-end'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    // 關主按下開始 -> 鎖定中斷按鈕 -> 執行 3 秒倒數 -> 正式進入第 1 題
+    function triggerReadyCountdown() {
+      if (isGameRunning) return;
+      if (questionBank.length === 0) {
+        showToast('⚠️ 目前題庫為空，請先匯入 Excel 題庫！');
+        return;
+      }
+
+      isGameRunning = true;
+      ensureAudio();
+
+      // 隱藏題庫管理按鈕，確保遊戲全程不可中斷
+      document.getElementById('btn-admin-open').classList.add('hidden');
+
+      // 從題庫中隨機洗牌並抽出 18 題
+      const shuffled = [...questionBank].sort(() => Math.random() - 0.5);
+      activeQuestions = shuffled.slice(0, Math.min(QUESTIONS_PER_GAME, shuffled.length));
+      currentIndex = 0;
+      totalScore = 0;
+      correctCount = 0;
+
+      showScreen('screen-countdown');
+
+      let count = 3;
+      const numEl = document.getElementById('ready-count-num');
+
+      const renderCountStep = (text, isGo) => {
+        // 先移除動畫 class 再強制重繪，確保 3、2、1、GO! 每一下都會完整播放
+        numEl.classList.remove('animate-countdown');
+        void numEl.offsetWidth;
+        numEl.textContent = text;
+        numEl.className = isGo
+          ? 'text-[120px] sm:text-[170px] font-black leading-none text-amber-400 drop-shadow-[0_0_50px_rgba(251,191,36,0.95)] animate-countdown'
+          : 'text-[140px] sm:text-[190px] font-black leading-none text-white drop-shadow-[0_0_45px_rgba(251,191,36,0.85)] animate-countdown';
+        playStageSound(isGo ? 'ready_go' : 'ready_beep');
+      };
+
+      renderCountStep('3', false);
+
+      const readyTimer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          renderCountStep(String(count), false);
+        } else if (count === 0) {
+          renderCountStep('GO!', true);
+        } else {
+          clearInterval(readyTimer);
+          startActualQuiz();
+        }
+      }, 950);
+    }
+
+    function startActualQuiz() {
+      document.getElementById('header-progress').classList.remove('hidden');
+      document.getElementById('header-score-badge').classList.remove('hidden');
+      document.getElementById('q-total').textContent = activeQuestions.length;
+      document.getElementById('header-score').textContent = '0';
+
+      showScreen('screen-quiz');
+      renderCurrentQuestion();
+    }
+
+    function renderCurrentQuestion() {
+      clearInterval(questionTimer);
+      clearInterval(autoNextTimer);
+      const q = activeQuestions[currentIndex];
+      isLockedOrRevealed = false;
+
+      // 更新頂部題號
+      document.getElementById('q-current').textContent = currentIndex + 1;
+
+      // 隱藏中央解答彈跳視窗
+      document.getElementById('result-popup-modal').classList.add('hidden');
+
+      // 重新觸發題目進場動畫
+      const qBox = document.getElementById('question-box');
+      qBox.classList.remove('animate-question');
+      void qBox.offsetWidth;
+      qBox.classList.add('animate-question');
+
+      document.getElementById('q-category-tag').textContent = q.category || '機智問答';
+      document.getElementById('q-text').textContent = q.question;
+
+      // 渲染 4 個色塊按鈕並重置特效狀態
+      const baseClasses = ['btn-red', 'btn-blue', 'btn-yellow', 'btn-green'];
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`opt-${i}`);
+        btn.disabled = false;
+        btn.className = `kahoot-btn ${baseClasses[i]} animate-opt-${i} rounded-2xl px-6 py-4 sm:py-6 flex items-center justify-between text-left group`;
+
+        document.getElementById(`opt-label-${i}`).textContent = q.options[i] || `選項 ${i + 1}`;
+
+        const circle = document.getElementById(`opt-circle-${i}`);
+        const check = document.getElementById(`opt-check-${i}`);
+        circle.className = 'w-11 h-11 sm:w-14 sm:h-14 rounded-full border-4 border-white/80 flex items-center justify-center shrink-0 transition-all bg-black/15';
+        check.classList.add('hidden');
+        check.textContent = '✔';
+      }
+
+      // 啟動 20 秒倒數計時
+      startQuestionTimer();
+    }
+
+    // 20 秒時間到未作答處理
+    function handleTimeUp() {
+      if (isLockedOrRevealed) return;
+      isLockedOrRevealed = true;
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`opt-${i}`).disabled = true;
+      }
+      revealAnswerResult(-2);
+    }
+
+    function startQuestionTimer() {
+      clearInterval(questionTimer);
+      timeLeft = TIME_LIMIT_SEC;
+      updateTimerUI();
+
+      let lastWholeSec = TIME_LIMIT_SEC;
+      questionStartTime = Date.now();
+
+      questionTimer = setInterval(() => {
+        const elapsed = (Date.now() - questionStartTime) / 1000;
+        timeLeft = Math.max(0, TIME_LIMIT_SEC - elapsed);
+        updateTimerUI();
+
+        const currentWhole = Math.ceil(timeLeft);
+        if (currentWhole < lastWholeSec) {
+          lastWholeSec = currentWhole;
+          // 僅在尚未作答時播放最後 5 秒急促滴答聲
+          if (!isLockedOrRevealed && currentWhole <= 5 && currentWhole > 0) {
+            playStageSound('tick_urgent');
+          }
+        }
+
+        if (timeLeft <= 0) {
+          clearInterval(questionTimer);
+          if (!isLockedOrRevealed) {
+            handleTimeUp();
+          }
+        }
+      }, 100);
+    }
+
+    function updateTimerUI() {
+      const secEl = document.getElementById('timer-seconds');
+      const barEl = document.getElementById('timer-bar');
+      const badgeEl = document.getElementById('timer-badge');
+
+      const displaySec = Math.ceil(timeLeft);
+      secEl.textContent = displaySec;
+      const pct = (timeLeft / TIME_LIMIT_SEC) * 100;
+      barEl.style.width = `${pct}%`;
+
+      if (displaySec <= 5) {
+        badgeEl.className = 'flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-rose-600 text-white font-black text-lg sm:text-2xl shrink-0 animate-pulse';
+        barEl.className = 'h-full bg-gradient-to-r from-rose-600 to-red-400 rounded-full transition-all duration-100';
+      } else {
+        badgeEl.className = 'flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-lg sm:text-2xl shrink-0';
+        barEl.className = 'h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-amber-300 rounded-full transition-all duration-100';
+      }
+    }
+
+    // 點擊選項：不等待鎖定，直接揭曉答案並彈跳顯示解說視窗
+    // 點擊選項：不等待鎖定，直接揭曉答案並彈跳顯示解說視窗（但仍須等滿 20 秒才換題）
+    function handleOptionClick(selectedIdx) {
+      if (isLockedOrRevealed) return;
+      isLockedOrRevealed = true;
+
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`opt-${i}`).disabled = true;
+      }
+
+      revealAnswerResult(selectedIdx);
+    }
+
+    // 揭曉答案、全螢幕特效並等待該題滿 20 秒後自動進入下一題
+    function revealAnswerResult(selectedIdx) {
+      const q = activeQuestions[currentIndex];
+      const correctIdx = q.answer;
+      const isCorrect = (selectedIdx === correctIdx);
+
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`opt-${i}`);
+        const circle = document.getElementById(`opt-circle-${i}`);
+        const check = document.getElementById(`opt-check-${i}`);
+
+        if (i === correctIdx) {
+          btn.classList.add('state-correct');
+          circle.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-full border-4 border-white bg-emerald-500 flex items-center justify-center shrink-0 shadow-lg scale-110';
+          check.textContent = '✔';
+          check.classList.remove('hidden');
+        } else if (i === selectedIdx && !isCorrect) {
+          btn.classList.add('state-wrong');
+          circle.className = 'w-11 h-11 sm:w-14 sm:h-14 rounded-full border-4 border-white bg-red-600 flex items-center justify-center shrink-0';
+          check.textContent = '✖';
+          check.classList.remove('hidden');
+        } else {
+          btn.classList.add('state-dimmed');
+        }
+      }
+
+      const popupCard = document.getElementById('result-popup-card');
+      const popupIcon = document.getElementById('popup-icon');
+      const popupTitle = document.getElementById('popup-status-title');
+      const popupDetail = document.getElementById('popup-score-detail');
+
+      if (selectedIdx === -2) {
+        popupCard.className = 'max-w-2xl w-full bg-slate-900 border-4 border-amber-500 rounded-3xl p-7 sm:p-10 shadow-[0_25px_70px_rgba(0,0,0,0.85)] text-center space-y-5 animate-modal-bounce relative overflow-hidden';
+        popupIcon.textContent = '⏰';
+        popupTitle.textContent = '時間到！+0 分';
+        popupTitle.className = 'text-3xl sm:text-5xl font-black tracking-wide text-amber-400';
+        popupDetail.classList.add('hidden');
+        playStageSound('wrong');
+      } else if (isCorrect) {
+        // 計算答題耗時與剩餘時間加乘：基礎 500 分 + 剩餘時間比例 * 500 分
+        const elapsedSec = Math.min(TIME_LIMIT_SEC, Math.max(0, (Date.now() - questionStartTime) / 1000));
+        const remainRatio = Math.max(0, (TIME_LIMIT_SEC - elapsedSec) / TIME_LIMIT_SEC);
+        const speedBonus = Math.round(remainRatio * MAX_SPEED_BONUS);
+        const earnedPoints = BASE_POINTS + speedBonus;
+
+        correctCount++;
+        totalScore += earnedPoints;
+        document.getElementById('header-score').textContent = totalScore.toLocaleString();
+
+        popupCard.className = 'max-w-2xl w-full bg-slate-900 border-4 border-emerald-400 rounded-3xl p-7 sm:p-10 shadow-[0_25px_70px_rgba(0,0,0,0.85)] text-center space-y-5 animate-modal-bounce relative overflow-hidden';
+        popupIcon.textContent = speedBonus >= 400 ? '⚡' : '🎉';
+        popupTitle.textContent = `恭喜答對！+${earnedPoints.toLocaleString()} 分`;
+        popupTitle.className = 'text-3xl sm:text-5xl font-black tracking-wide text-emerald-400';
+        popupDetail.textContent = `基礎 ${BASE_POINTS} + 極速獎勵 ${speedBonus}（耗時 ${elapsedSec.toFixed(1)} 秒）`;
+        popupDetail.classList.remove('hidden');
+
+        playStageSound('correct');
+        fireConfetti();
+      } else {
+        popupCard.className = 'max-w-2xl w-full bg-slate-900 border-4 border-rose-500 rounded-3xl p-7 sm:p-10 shadow-[0_25px_70px_rgba(0,0,0,0.85)] text-center space-y-5 animate-modal-bounce relative overflow-hidden';
+        popupIcon.textContent = '💥';
+        popupTitle.textContent = '哎呀答錯了！+0 分';
+        popupTitle.className = 'text-3xl sm:text-5xl font-black tracking-wide text-rose-400';
+        popupDetail.classList.add('hidden');
+        playStageSound('wrong');
+      }
+
+      const ansLetter = String.fromCharCode(65 + correctIdx);
+      document.getElementById('popup-answer-text').textContent = `${ansLetter}. ${q.options[correctIdx]}`;
+      document.getElementById('popup-explanation-text').textContent = q.explanation || '這題考驗的就是直覺與冷知識儲備！';
+
+      const isLast = (currentIndex >= activeQuestions.length - 1);
+      document.getElementById('popup-next-dest').textContent = isLast ? '最終得分結算' : '下一題';
+
+      // 顯示中央彈跳解答窗
+      document.getElementById('result-popup-modal').classList.remove('hidden');
+
+      // 啟動倒數：若剩餘時間大於 5 秒則等滿 20 秒；若不足 5 秒（或逾時）則保底停留 5 秒看解答
+      startAutoNextCountdown(selectedIdx === -2);
+    }
+
+    function startAutoNextCountdown(isTimeout = false) {
+      // 停止主倒數計時器，統一由換題計時器接管並更新所有畫面倒數數字
+      clearInterval(questionTimer);
+      clearInterval(autoNextTimer);
+
+      const MIN_READ_SEC = 5; // 保底最少停留 5 秒閱讀解答
+      const secEl = document.getElementById('auto-next-sec');
+      const barEl = document.getElementById('auto-next-bar');
+
+      // 計算距離 20 秒結束還剩多少時間；若為逾時則剩餘 0 秒
+      const rawRemain = isTimeout ? 0 : Math.max(0, TIME_LIMIT_SEC - (Date.now() - questionStartTime) / 1000);
+      // 若剩餘時間不足 5 秒，強制補滿至 5 秒；若大於 5 秒，則維持等滿 20 秒
+      const waitDuration = Math.max(MIN_READ_SEC, rawRemain);
+      const waitStart = Date.now();
+
+      secEl.textContent = Math.ceil(waitDuration);
+      barEl.style.width = '100%';
+
+      autoNextTimer = setInterval(() => {
+        const elapsedSinceAnswer = (Date.now() - waitStart) / 1000;
+        const remain = Math.max(0, waitDuration - elapsedSinceAnswer);
+
+        // 同步更新後方 20 秒主進度條（若已超過 20 秒則維持在 0）
+        timeLeft = Math.max(0, TIME_LIMIT_SEC - (Date.now() - questionStartTime) / 1000);
+        updateTimerUI();
+
+        secEl.textContent = Math.ceil(remain);
+        barEl.style.width = `${Math.min(100, (remain / waitDuration) * 100)}%`;
+
+        if (remain <= 0) {
+          clearInterval(autoNextTimer);
+          nextQuestion();
+        }
+      }, 80);
+    }
+
+    function nextQuestion() {
+      clearInterval(autoNextTimer);
+      if (currentIndex < activeQuestions.length - 1) {
+        currentIndex++;
+        playStageSound('next');
+        renderCurrentQuestion();
+      } else {
+        // 18 題全數結束，解除中斷鎖定並顯示最終得分
+        clearInterval(questionTimer);
+        isGameRunning = false;
+        document.getElementById('result-popup-modal').classList.add('hidden');
+        document.getElementById('header-progress').classList.add('hidden');
+        document.getElementById('header-score-badge').classList.add('hidden');
+        document.getElementById('btn-admin-open').classList.remove('hidden');
+
+        const total = activeQuestions.length;
+        const maxPossibleScore = total * (BASE_POINTS + MAX_SPEED_BONUS);
+        document.getElementById('end-total-q').textContent = total;
+        document.getElementById('end-correct-count').textContent = correctCount;
+        document.getElementById('end-max-score').textContent = maxPossibleScore.toLocaleString();
+
+        // 依總得分比例給予趣味稱號
+        const ratio = totalScore / maxPossibleScore;
+        let rankTitle = '🎄 聖誕歡樂參與獎！';
+        if (ratio >= 0.9) rankTitle = '👑 傳說級光速聖誕機智王！';
+        else if (ratio >= 0.75) rankTitle = '⚡ 超級冷知識閃電俠！';
+        else if (ratio >= 0.55) rankTitle = '🔥 腦筋急轉彎神射手！';
+        else if (ratio >= 0.35) rankTitle = '🦌 潛力十足的聖誕小精靈！';
+        document.getElementById('end-rank-title').textContent = rankTitle;
+
+        playStageSound('correct');
+        fireConfetti();
+        showScreen('screen-end');
+
+        // 最終總得分從 0 快速向上滾動特效
+        animateFinalScore(totalScore);
+      }
+    }
+
+    function animateFinalScore(targetScore) {
+      const scoreEl = document.getElementById('end-score-num');
+      if (targetScore === 0) {
+        scoreEl.textContent = '0';
+        return;
+      }
+      const duration = 1200;
+      const startTime = Date.now();
+      const timer = setInterval(() => {
+        const progress = Math.min(1, (Date.now() - startTime) / duration);
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        scoreEl.textContent = Math.round(targetScore * easeOut).toLocaleString();
+        if (progress >= 1) {
+          clearInterval(timer);
+          scoreEl.textContent = targetScore.toLocaleString();
+        }
+      }, 25);
+    }
+
+    function exitToStart() {
+      clearInterval(questionTimer);
+      clearInterval(autoNextTimer);
+      isGameRunning = false;
+      document.getElementById('result-popup-modal').classList.add('hidden');
+      document.getElementById('header-progress').classList.add('hidden');
+      document.getElementById('header-score-badge').classList.add('hidden');
+      document.getElementById('btn-admin-open').classList.remove('hidden');
+      showScreen('screen-start');
+    }
+
+    // =========================================================================
+    // 6. 管理者密碼鎖與 Excel 題庫匯入/匯出
+    // =========================================================================
+    function openAdminAuth() {
+      document.getElementById('admin-pwd-input').value = '';
+      document.getElementById('auth-err-msg').classList.add('hidden');
+      document.getElementById('modal-auth').classList.remove('hidden');
+      setTimeout(() => document.getElementById('admin-pwd-input').focus(), 100);
+    }
+
+    function checkAdminPwd() {
+      const val = document.getElementById('admin-pwd-input').value;
+      if (val === adminPassword) {
+        closeModal('modal-auth');
+        document.getElementById('new-admin-pwd').value = adminPassword;
+        renderAdminTable();
+        document.getElementById('modal-admin').classList.remove('hidden');
+      } else {
+        document.getElementById('auth-err-msg').classList.remove('hidden');
+        playStageSound('wrong');
+      }
+    }
+
+    function updatePassword(newPwd) {
+      if (newPwd.trim()) {
+        adminPassword = newPwd.trim();
+        localStorage.setItem(STORAGE_KEY_PWD, adminPassword);
+        showToast('🔑 管理者密碼已更新');
+      }
+    }
+
+    function renderAdminTable() {
+      document.getElementById('admin-q-count').textContent = questionBank.length;
+      const tbody = document.getElementById('admin-table-body');
+      tbody.innerHTML = '';
+      questionBank.forEach((q, i) => {
+        const ans = String.fromCharCode(65 + q.answer);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="p-2.5 text-slate-500 font-mono">${i + 1}</td>
+          <td class="p-2.5 text-white font-medium">${escapeHtml(q.question)}</td>
+          <td class="p-2.5 text-center font-black text-amber-400">${ans}</td>
+          <td class="p-2.5 text-slate-400">${q.options.map((o, idx) => `${String.fromCharCode(65 + idx)}.${escapeHtml(o)}`).join(' / ')}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function importExcelFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+          const imported = [];
+
+          rows.forEach((row, idx) => {
+            if (!row || row.length < 5) return;
+            const qText = String(row[0] || '').trim();
+            const oA = String(row[1] || '').trim();
+            const oB = String(row[2] || '').trim();
+            const oC = String(row[3] || '').trim();
+            const oD = String(row[4] || '').trim();
+            const ansRaw = String(row[5] || '').trim().toUpperCase();
+            const exp = String(row[6] || '').trim();
+
+            if (!qText || !oA) return;
+            if (idx === 0 && (qText === '題目' || oA === '選項A')) return;
+
+            let ansIdx = 0;
+            if (['B', '2'].includes(ansRaw)) ansIdx = 1;
+            else if (['C', '3'].includes(ansRaw)) ansIdx = 2;
+            else if (['D', '4'].includes(ansRaw)) ansIdx = 3;
+
+            imported.push({
+              category: '自訂題庫',
+              question: qText,
+              options: [oA, oB, oC, oD],
+              answer: ansIdx,
+              explanation: exp
+            });
+          });
+
+          if (imported.length === 0) {
+            showToast('❌ 匯入失敗：找不到有效題目列');
+            return;
+          }
+
+          questionBank = imported;
+          localStorage.setItem(STORAGE_KEY_Q, JSON.stringify(questionBank));
+          updateCountBadges();
+          renderAdminTable();
+          document.getElementById('import-msg').textContent = `✅ 已成功載入「${file.name}」共 ${imported.length} 題！`;
+          playStageSound('correct');
+          showToast(`✅ 成功載入 ${imported.length} 題！`);
+        } catch (err) {
+          showToast('❌ Excel 解析失敗，請確認檔案格式');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportExcelTemplate() {
+      const sheetData = [['題目', '選項A', '選項B', '選項C', '選項D', '正確答案', '解析']];
+      questionBank.forEach(q => {
+        sheetData.push([
+          q.question,
+          q.options[0] || '',
+          q.options[1] || '',
+          q.options[2] || '',
+          q.options[3] || '',
+          String.fromCharCode(65 + q.answer),
+          q.explanation || ''
+        ]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+      ws['!cols'] = [{ wch: 46 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 45 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '機智問答題庫');
+      XLSX.writeFile(wb, '聖誕機智問答_50題題庫範本.xlsx');
+    }
+
+    function restoreDefault50() {
+      questionBank = [...DEFAULT_50_QUESTIONS];
+      localStorage.setItem(STORAGE_KEY_Q, JSON.stringify(questionBank));
+      updateCountBadges();
+      renderAdminTable();
+      document.getElementById('import-msg').textContent = '已還原內建 50 題精選題庫';
+      showToast('🔄 已還原內建 50 題！');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+
+    function initShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (document.getElementById('screen-quiz').classList.contains('hidden')) return;
+
+        if (!isLockedOrRevealed) {
+          if (e.key === '1' || e.key.toLowerCase() === 'a') handleOptionClick(0);
+          else if (e.key === '2' || e.key.toLowerCase() === 'b') handleOptionClick(1);
+          else if (e.key === '3' || e.key.toLowerCase() === 'c') handleOptionClick(2);
+          else if (e.key === '4' || e.key.toLowerCase() === 'd') handleOptionClick(3);
+        }
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // =========================================================================
+    // 7. 網頁啟動初始化 (載入題庫、飄雪特效、鍵盤快捷鍵)
+    // =========================================================================
+    function updateCountBadges() {
+      const count = questionBank.length;
+      const poolEl = document.getElementById('pool-badge');
+      const startEl = document.getElementById('start-total-count');
+      if (poolEl) poolEl.textContent = count;
+      if (startEl) startEl.textContent = count;
+    }
+
+    function createSnowflakes() {
+      const container = document.getElementById('snow-container');
+      if (!container) return;
+      container.innerHTML = '';
+      const chars = ['❄', '❅', '❆', '•'];
+      for (let i = 0; i < 25; i++) {
+        const span = document.createElement('span');
+        span.className = 'snowflake';
+        span.textContent = chars[i % chars.length];
+        span.style.left = `${Math.random() * 100}vw`;
+        span.style.fontSize = `${10 + Math.random() * 14}px`;
+        span.style.animationDuration = `${6 + Math.random() * 10}s`;
+        span.style.animationDelay = `${-Math.random() * 10}s`;
+        container.appendChild(span);
+      }
+    }
+
+    window.onload = function() {
+      // 1. 讀取本地儲存的題庫與密碼，若無則載入預設 50 題
+      try {
+        const savedQ = localStorage.getItem(STORAGE_KEY_Q);
+        if (savedQ) {
+          const parsed = JSON.parse(savedQ);
+          questionBank = (Array.isArray(parsed) && parsed.length > 0) ? parsed : [...DEFAULT_50_QUESTIONS];
+        } else {
+          questionBank = [...DEFAULT_50_QUESTIONS];
+        }
+
+        const savedPwd = localStorage.getItem(STORAGE_KEY_PWD);
+        if (savedPwd) adminPassword = savedPwd;
+      } catch (e) {
+        questionBank = [...DEFAULT_50_QUESTIONS];
+      }
+
+      // 2. 更新畫面題數顯示、生成飄雪並綁定快捷鍵
+      updateCountBadges();
+      createSnowflakes();
+      initShortcuts();
+    };
+  </script>
+</body>
+</html>

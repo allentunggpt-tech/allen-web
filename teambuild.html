@@ -9,6 +9,8 @@
         body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
         .fade-in { animation: fadeIn 0.35s ease-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+        .pop-in { animation: popIn 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
         .tabular-nums { font-variant-numeric: tabular-nums; }
 
         /* 聖誕節飄雪動畫 */
@@ -358,12 +360,54 @@
         }
 
         // ==========================================
-        // 1. 系統設定與方案 B 積分表
+        // 1. 系統設定、積分表與第 6 關題庫
         // ==========================================
         const RANK_POINTS_B = [30, 26, 22, 18, 16, 14, 12, 10, 8, 6, 4, 2];
         const STORAGE_KEY = 'mitac_tb_xmas_data';
         const GAS_URL_KEY = 'mitac_tb_xmas_gas_url';
         const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzd-OwivD8HZNp8h4gUVhBJ_9jns2uIEKn3UYaAupNZ0mHRmzLG-Ap8a5O5nRMjPUCObg/exec';
+
+        // 第 6 關【畫蛇添足】專屬 30 題題庫
+        const S6_QUESTION_BANK = [
+            // 動物類 (10題)
+            { word: '兔子', category: '可愛動物', emoji: '🐰' },
+            { word: '大象', category: '可愛動物', emoji: '🐘' },
+            { word: '長頸鹿', category: '可愛動物', emoji: '🦒' },
+            { word: '螃蟹', category: '海洋生物', emoji: '🦀' },
+            { word: '章魚', category: '海洋生物', emoji: '🐙' },
+            { word: '烏龜', category: '可愛動物', emoji: '🐢' },
+            { word: '蝸牛', category: '昆蟲自然', emoji: '🐌' },
+            { word: '蝴蝶', category: '昆蟲自然', emoji: '🦋' },
+            { word: '鯊魚', category: '海洋生物', emoji: '🦈' },
+            { word: '鴨子', category: '可愛動物', emoji: '🦆' },
+            // 水果與美食類 (10題)
+            { word: '西瓜', category: '香甜水果', emoji: '🍉' },
+            { word: '香蕉', category: '香甜水果', emoji: '🍌' },
+            { word: '鳳梨', category: '香甜水果', emoji: '🍍' },
+            { word: '葡萄', category: '香甜水果', emoji: '🍇' },
+            { word: '草莓', category: '香甜水果', emoji: '🍓' },
+            { word: '冰淇淋', category: '美味點心', emoji: '🍦' },
+            { word: '生日蛋糕', category: '美味點心', emoji: '🎂' },
+            { word: '披薩', category: '美味點心', emoji: '🍕' },
+            { word: '甜甜圈', category: '美味點心', emoji: '🍩' },
+            { word: '漢堡', category: '美味點心', emoji: '🍔' },
+            // 物品與聖誕節慶類 (10題)
+            { word: '雨傘', category: '生活物品', emoji: '☂️' },
+            { word: '雪人', category: '聖誕冬日', emoji: '⛄' },
+            { word: '聖誕樹', category: '聖誕冬日', emoji: '🎄' },
+            { word: '風箏', category: '戶外休閒', emoji: '🪁' },
+            { word: '氣球', category: '派對小物', emoji: '🎈' },
+            { word: '鬧鐘', category: '生活物品', emoji: '⏰' },
+            { word: '火箭', category: '交通工具', emoji: '🚀' },
+            { word: '眼鏡', category: '生活物品', emoji: '👓' },
+            { word: '剪刀', category: '文具工具', emoji: '✂️' },
+            { word: '燈泡', category: '生活物品', emoji: '💡' }
+        ];
+
+        // 第 6 關出題狀態管理
+        let s6CurrentQuestion = null;
+        let s6UsedIndices = new Set();
+        let s6IsMasked = false;
 
         const STATION_META = {
             ice: {
@@ -400,7 +444,7 @@
                 timeInfo: '講解3分 / 遊戲6分 / 結算1分',
                 videoFile: 'video_s3.mp4',
                 rule: '全隊依序上場答題！<br>總共 18 道題目。<br>每題作答限時 20 秒，總計約 6 分鐘結束。',
-                scoring: '取「同隊最高分」那位隊員的成績作為該隊本關成績排名。'
+                scoring: '取「同隊最高分」的成績作為該隊本關成績排名。'
             },
             s4: {
                 icon: '🃏',
@@ -516,7 +560,7 @@
         }
 
         // ==========================================
-        // 5. 關主登錄台動態介面 (含防誤覆蓋機制)
+        // 5. 關主登錄台動態介面 (含防誤覆蓋機制與第6關出題機)
         // ==========================================
         function initTeamSelect() {
             ['select-team', 'admin-edit-team'].forEach(selId => {
@@ -551,11 +595,112 @@
             if (st === 'ice') return `時間 ${formatSecDisplay(rec.timeSec)}（隊名：${team.name}）`;
             if (st === 's1') return `成功翻正 ${rec.count} 個`;
             if (st === 's2') return `進杯總分 ${rec.score} 分`;
-            if (st === 's3') return `最高分 ${rec.score} 分${rec.mvp ? ` (${rec.mvp})` : ''}`;
+            if (st === 's3') return `最高分 ${rec.score} 分`;
             if (st === 's4') return `完成 ${rec.count} 組金字塔`;
             if (st === 's5') return `高度 ${rec.height} cm`;
             if (st === 's6') return `猜對 ${rec.count} 題`;
             return '已登錄';
+        }
+
+        // 第 6 關出題功能邏輯
+        function drawS6Question(isNext = false) {
+            if (s6UsedIndices.size >= S6_QUESTION_BANK.length) {
+                s6UsedIndices.clear();
+            }
+            const available = [];
+            for (let i = 0; i < S6_QUESTION_BANK.length; i++) {
+                if (!s6UsedIndices.has(i)) available.push(i);
+            }
+            const pickedIdx = available[Math.floor(Math.random() * available.length)];
+            s6UsedIndices.add(pickedIdx);
+            s6CurrentQuestion = {
+                ...S6_QUESTION_BANK[pickedIdx],
+                index: pickedIdx + 1,
+                roundNum: s6UsedIndices.size
+            };
+            s6IsMasked = false;
+            renderS6QuestionCard(true);
+        }
+
+        function toggleS6Mask() {
+            if (!s6CurrentQuestion) return;
+            s6IsMasked = !s6IsMasked;
+            renderS6QuestionCard(false);
+        }
+
+        function resetS6Pool() {
+            s6UsedIndices.clear();
+            s6CurrentQuestion = null;
+            s6IsMasked = false;
+            renderS6QuestionCard(false);
+        }
+
+        function renderS6QuestionCard(animate = false) {
+            const cardEl = document.getElementById('s6-question-card');
+            const counterEl = document.getElementById('s6-pool-counter');
+            const maskBtn = document.getElementById('btn-s6-mask');
+            if (!cardEl) return;
+
+            if (counterEl) {
+                counterEl.textContent = `本輪已出 ${s6UsedIndices.size} / ${S6_QUESTION_BANK.length} 題`;
+            }
+
+            if (maskBtn) {
+                maskBtn.disabled = !s6CurrentQuestion;
+                maskBtn.className = !s6CurrentQuestion
+                    ? 'w-full bg-slate-800/60 text-slate-500 border border-slate-700/50 py-2.5 px-4 rounded-xl font-bold text-sm cursor-not-allowed'
+                    : (s6IsMasked
+                        ? 'w-full bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-500 py-2.5 px-4 rounded-xl font-bold text-sm transition shadow'
+                        : 'w-full bg-[#09150e] hover:bg-emerald-950 text-emerald-200 border border-emerald-700/80 py-2.5 px-4 rounded-xl font-bold text-sm transition');
+                maskBtn.textContent = s6IsMasked ? '👁️ 顯示題目' : '🙈 遮蔽防偷看';
+            }
+
+            if (!s6CurrentQuestion) {
+                cardEl.innerHTML = `
+                    <div class="text-center space-y-2 py-4">
+                        <div class="text-4xl">🎨</div>
+                        <div class="text-xl md:text-2xl font-black text-slate-400 tracking-wide">請按右側「出題」抽題</div>
+                        <div class="text-xs text-slate-500 font-bold">展示給第 1 位畫畫隊員看 5 秒後，可點擊遮蔽防偷看</div>
+                    </div>
+                `;
+                return;
+            }
+
+            if (s6IsMasked) {
+                cardEl.innerHTML = `
+                    <div onclick="toggleS6Mask()" class="cursor-pointer text-center space-y-2 py-4 select-none group">
+                        <div class="inline-flex items-center gap-1.5 bg-red-900/80 border border-red-500/60 text-amber-300 text-xs font-extrabold px-3 py-1 rounded-full">
+                            🔒 題目已隱藏（第 ${s6CurrentQuestion.roundNum} 題）
+                        </div>
+                        <div class="text-2xl md:text-3xl font-black text-amber-300 tracking-wider group-hover:scale-105 transition">
+                            🎄 作畫接力進行中...
+                        </div>
+                        <div class="text-xs text-emerald-200/80 font-bold">點擊此卡片或「顯示題目」可隨時揭曉答案</div>
+                    </div>
+                `;
+                return;
+            }
+
+            cardEl.innerHTML = `
+                <div class="w-full h-full flex flex-col justify-between items-center text-center ${animate ? 'pop-in' : ''}">
+                    <div class="w-full flex justify-between items-center">
+                        <span class="bg-red-600 text-white text-xs font-black px-3 py-1 rounded-full shadow-sm">
+                            第 ${s6CurrentQuestion.roundNum} 題
+                        </span>
+                        <span class="bg-emerald-800/90 text-emerald-100 text-xs font-bold px-3 py-1 rounded-full">
+                            ${s6CurrentQuestion.emoji} ${s6CurrentQuestion.category}
+                        </span>
+                    </div>
+                    <div class="my-auto py-3">
+                        <div class="text-5xl sm:text-6xl md:text-7xl font-black text-slate-900 tracking-[0.18em] pl-[0.18em] select-all drop-shadow-sm">
+                            ${s6CurrentQuestion.word}
+                        </div>
+                    </div>
+                    <div class="text-[11px] font-bold text-slate-400">
+                        題庫編號 #${String(s6CurrentQuestion.index).padStart(2, '0')} ‧ 看完請遮蔽避免後排隊員偷看
+                    </div>
+                </div>
+            `;
         }
 
         async function onStationChange() {
@@ -667,19 +812,64 @@
                 html += `
                     <div>
                         <label class="block text-sm font-bold text-emerald-200 mb-2">同隊最高分成績 (Kahoot 總分)</label>
-                        <input type="number" id="f-score" min="0" value="${d.score ?? ''}" placeholder="例如：8540" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-4 text-center font-mono text-3xl font-black text-amber-400">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">該隊最高分隊員姓名 (備註)</label>
-                        <input type="text" id="f-mvp" value="${d.mvp || ''}" placeholder="選填" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                        <input type="number" id="f-score" min="0" value="${d.score ?? ''}" placeholder="例如：8540" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-5 text-center font-mono text-4xl font-black text-amber-400">
                     </div>
                 `;
-            } else if (st === 's4' || st === 's6') {
-                const d = team[st] || {};
-                const label = st === 's4' ? '成功完成 2 層撲克牌金字塔數量' : '畫蛇添足猜對題數';
+            } else if (st === 's4') {
+                const d = team.s4 || {};
                 html += `
                     <div>
-                        <label class="block text-sm font-bold text-emerald-200 mb-2">${label}</label>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">成功完成 2 層撲克牌金字塔數量</label>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
+                            <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
+                            <button type="button" onclick="adjVal('f-count', 1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">+1</button>
+                        </div>
+                    </div>
+                `;
+            } else if (st === 's6') {
+                const d = team.s6 || {};
+                html += `
+                    <!-- 第 6 關專屬：聖誕題卡出題機 -->
+                    <div class="bg-[#0a1810] border border-amber-500/40 rounded-2xl p-4 md:p-5 space-y-3 shadow-inner">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <span class="text-sm font-extrabold text-amber-300 flex items-center gap-1.5">
+                                🎴 關主隨機出題看板
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <span id="s6-pool-counter" class="text-xs font-bold text-emerald-300 bg-emerald-950/90 border border-emerald-800 px-2.5 py-1 rounded-lg">
+                                    本輪已出 ${s6UsedIndices.size} / ${S6_QUESTION_BANK.length} 題
+                                </span>
+                                <button type="button" onclick="resetS6Pool()" class="text-xs text-slate-400 hover:text-amber-300 underline font-bold" title="重置已出過題目紀錄">
+                                    重置題庫
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                            <!-- 左側白色高對比題目卡 (對齊示意圖風格並美化) -->
+                            <div id="s6-question-card" class="md:col-span-8 bg-gradient-to-br from-white via-amber-50/95 to-emerald-50 border-4 border-amber-400/90 rounded-2xl p-4 min-h-[195px] flex flex-col items-center justify-center shadow-xl">
+                                <!-- JS 動態渲染題目內容 -->
+                            </div>
+
+                            <!-- 右側「出題 / 換一題 / 遮蔽」控制鈕組 -->
+                            <div class="md:col-span-4 flex flex-col justify-center gap-2.5">
+                                <button type="button" onclick="drawS6Question(false)" class="w-full bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 py-3.5 px-4 rounded-xl font-black text-lg md:text-xl transition shadow-lg active:scale-95 flex items-center justify-center gap-2">
+                                    <span>🎯</span><span>出題</span>
+                                </button>
+                                <button type="button" onclick="drawS6Question(true)" class="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 py-3.5 px-4 rounded-xl font-black text-lg md:text-xl transition shadow-lg active:scale-95 flex items-center justify-center gap-2">
+                                    <span>🔄</span><span>換一題</span>
+                                </button>
+                                <button type="button" id="btn-s6-mask" onclick="toggleS6Mask()" class="w-full bg-[#09150e] hover:bg-emerald-950 text-emerald-200 border border-emerald-700/80 py-2.5 px-4 rounded-xl font-bold text-sm transition">
+                                    🙈 遮蔽防偷看
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 下方計數區 -->
+                    <div>
+                        <label class="block text-sm font-bold text-emerald-200 mb-2">畫蛇添足猜對題數</label>
                         <div class="flex items-center gap-3">
                             <button type="button" onclick="adjVal('f-count', -1)" class="bg-emerald-900 hover:bg-emerald-800 px-7 py-4 rounded-xl font-black text-2xl">-1</button>
                             <input type="number" id="f-count" min="0" value="${d.count ?? 0}" class="flex-1 bg-[#09150e] border border-emerald-700 rounded-xl py-4 text-center font-mono text-4xl font-black text-amber-400">
@@ -701,6 +891,10 @@
             }
 
             container.innerHTML = html;
+
+            if (st === 's6') {
+                renderS6QuestionCard(false);
+            }
         }
 
         // ==========================================
@@ -932,8 +1126,7 @@
                 team.s2 = { score: parseInt(document.getElementById('f-score').value || 0) };
             } else if (st === 's3') {
                 const score = parseInt(document.getElementById('f-score').value || 0);
-                const mvp = document.getElementById('f-mvp').value.trim();
-                team.s3 = { score, mvp };
+                team.s3 = { score };
             } else if (st === 's5') {
                 const height = parseFloat(document.getElementById('f-height').value || 0);
                 team.s5 = { height };
@@ -1280,7 +1473,7 @@
                     ice: { timeSec: Math.floor(Math.random() * 240) + 60, c1: true, c2: true, c3: true },
                     s1: { count: Math.floor(Math.random() * 15) + 5 },
                     s2: { score: (Math.floor(Math.random() * 15) + 1) * 10 },
-                    s3: { score: Math.floor(Math.random() * 6000) + 3000, mvp: '隊員A' },
+                    s3: { score: Math.floor(Math.random() * 6000) + 3000 },
                     s4: { count: Math.floor(Math.random() * 8) + 2 },
                     s5: { height: i === 12 ? 0 : Math.floor(Math.random() * 60) + 20 },
                     s6: { count: Math.floor(Math.random() * 5) + 1 }
@@ -1419,15 +1612,9 @@
             } else if (st === 's3') {
                 const d = team.s3 || {};
                 fieldsHtml += `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-emerald-200 mb-1">Kahoot 最高分</label>
-                            <input type="number" id="adm-score" min="0" value="${d.score ?? 0}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-xl font-mono font-bold text-amber-300">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-emerald-200 mb-1">最高分隊員備註</label>
-                            <input type="text" id="adm-mvp" value="${d.mvp || ''}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-base text-white">
-                        </div>
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-200 mb-1">Kahoot 最高分</label>
+                        <input type="number" id="adm-score" min="0" value="${d.score ?? 0}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-xl font-mono font-bold text-amber-300">
                     </div>
                 `;
             } else if (st === 's5') {
@@ -1469,8 +1656,7 @@
                 team.s2 = { score: parseInt(document.getElementById('adm-score').value || 0) };
             } else if (st === 's3') {
                 team.s3 = {
-                    score: parseInt(document.getElementById('adm-score').value || 0),
-                    mvp: document.getElementById('adm-mvp').value.trim()
+                    score: parseInt(document.getElementById('adm-score').value || 0)
                 };
             } else if (st === 's5') {
                 team.s5 = { height: parseFloat(document.getElementById('adm-height').value || 0) };
