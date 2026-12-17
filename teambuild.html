@@ -385,7 +385,7 @@
         const GAS_URL_KEY = 'mitac_tb_xmas_gas_url';
         const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzd-OwivD8HZNp8h4gUVhBJ_9jns2uIEKn3UYaAupNZ0mHRmzLG-Ap8a5O5nRMjPUCObg/exec';
 
-        // 第 6 關【畫蛇添足】專屬 30 題題庫
+        // 第 6 關【畫蛇添足】專屬 60 題題庫
         const S6_QUESTION_BANK = [
             // 動物類 (10題)
             { word: '兔子', category: '可愛動物', emoji: '🐰' },
@@ -419,7 +419,40 @@
             { word: '火箭', category: '交通工具', emoji: '🚀' },
             { word: '眼鏡', category: '生活物品', emoji: '👓' },
             { word: '剪刀', category: '文具工具', emoji: '✂️' },
-            { word: '燈泡', category: '生活物品', emoji: '💡' }
+            { word: '燈泡', category: '生活物品', emoji: '💡' },
+            // 新增：交通與遊樂設施 (10題)
+            { word: '直升機', category: '交通工具', emoji: '🚁' },
+            { word: '摩天輪', category: '遊樂設施', emoji: '🎡' },
+            { word: '熱氣球', category: '戶外休閒', emoji: '🎈' },
+            { word: '海盜船', category: '遊樂設施', emoji: '🏴‍☠️' },
+            { word: '挖土機', category: '工程機具', emoji: '🚜' },
+            { word: '消防車', category: '交通工具', emoji: '🚒' },
+            { word: '遊覽車', category: '交通工具', emoji: '🚌' },
+            { word: '溜滑梯', category: '遊樂設施', emoji: '🛝' },
+            { word: '旋轉木馬', category: '遊樂設施', emoji: '🎠' },
+            { word: '扭蛋機', category: '趣味機器', emoji: '🪙' },
+            // 新增：生活家電與美食節慶 (8題)
+            { word: '照相機', category: '生活物品', emoji: '📷' },
+            { word: '飲水機', category: '生活家電', emoji: '🚰' },
+            { word: '捕蚊燈', category: '生活家電', emoji: '🦟' },
+            { word: '電鍋', category: '生活家電', emoji: '🍚' },
+            { word: '珍珠奶茶', category: '台灣美食', emoji: '🧋' },
+            { word: '章魚燒', category: '美味點心', emoji: '🐙' },
+            { word: '聖誕花圈', category: '聖誕冬日', emoji: '🎄' },
+            { word: '胡桃鉗士兵', category: '聖誕冬日', emoji: '💂' },
+            // 新增：動物與進階動作挑戰 (12題)
+            { word: '孔雀開屏', category: '動物奇觀', emoji: '🦚' },
+            { word: '刺蝟', category: '可愛動物', emoji: '🦔' },
+            { word: '熊貓吃竹子', category: '趣味動作', emoji: '🐼' },
+            { word: '松鼠抱著大松果', category: '趣味動作', emoji: '🐿️' },
+            { word: '青蛙坐在荷葉上', category: '趣味動作', emoji: '🐸' },
+            { word: '猴子倒掛在樹上', category: '趣味動作', emoji: '🐒' },
+            { word: '海豚跳過呼拉圈', category: '趣味動作', emoji: '🐬' },
+            { word: '小狗叼著拖鞋', category: '趣味動作', emoji: '🐶' },
+            { word: '企鵝堆雪人', category: '聖誕冬日', emoji: '🐧' },
+            { word: '聖誕老人開禮物', category: '聖誕冬日', emoji: '🎅' },
+            { word: '機器人打籃球', category: '趣味動作', emoji: '🤖' },
+            { word: '太空人在月球插旗', category: '科幻創意', emoji: '👨‍🚀' }
         ];
 
         // 第 6 關出題狀態管理
@@ -488,7 +521,7 @@
                 name: '第 6 關：【畫蛇添足】畫畫接力猜題',
                 timeInfo: '講解2分 / 遊戲6分 / 結算2分',
                 videoFile: 'video_s6.mp4',
-                rule: '全隊一次上場五位。<br>排成一列，最後一位轉身背對關主。<br>前四位可看題目。<br>第 1 人畫 5 秒後給第 2 人接著畫 5 秒。<br>依序傳遞，最後一人負責猜出正確答案。<br>6 分鐘內約可玩 3~5 題。(需全員都有上過場)',
+                rule: '全隊一次上場五位。<br>排成一列，最後一位轉身背對關主。<br>前四位可看題目。<br>第 1 人畫 5 秒後給第 2 人接著畫 5 秒。<br>依序傳遞，剩餘成員隨時可以答題。<br>6 分鐘內約可玩 3~5 題。(需全員都有上過場)',
                 scoring: '記錄 6 分鐘內總共猜對幾題，題數越多者優勝。'
             }
         };
