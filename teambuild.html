@@ -372,8 +372,8 @@
                 name: '破冰任務：報到與創意隊名',
                 timeInfo: '14:00 前完成',
                 videoFile: 'video_ice.mp4',
-                rule: '全員到齊後開始計時，限時完成三件事：<br>1.想好創意隊名。<br>2.設計簡短有氣勢的隊呼。<br>3.找出全隊 3 個非外觀/性別共同點。<br>依花費時間最短排名計分。',
-                scoring: '依完成花費時間（越短越好）排名給予聖誕星。'
+                rule: '全員到齊後開始計時，限時完成三件事：<br>1.想好創意隊名。<br>2.設計簡短有氣勢的隊呼。<br>3.找出全隊 3 個非外觀/性別共同點。<br>依「完成完整度」優先，同分再比時間。',
+                scoring: '先比任務完整度（隊名＋隊呼＋3 個共同點，滿分 5 項），完整度相同時再比花費時間（越短越好）。'
             },
             s1: {
                 icon: '🥤',
@@ -381,7 +381,7 @@
                 name: '第 1 關：【翻轉未來】翻杯子 Flip Cup',
                 timeInfo: '講解2分 / 遊戲6分 / 結算2分',
                 videoFile: 'video_s1.mp4',
-                rule: '遊戲時間 6 分鐘不間斷進行。<br>全隊排成一列，每人面前放一個杯口朝下的杯子。<br>每個人只能翻 3 次，3 次後換下一位。<br>有翻成功則累積一顆聖誕星！',
+                rule: '遊戲時間 6 分鐘不間斷進行。<br>全隊排隊依序上場，<br>桌面放一個杯口朝下的杯子。<br>每個人只能翻 3 次，3 次後換下一位。<br>有翻成功則累積一顆聖誕星！',
                 scoring: '統計 6 分鐘內成功翻正的總數量，數量越多排名越高。'
             },
             s2: {
@@ -390,7 +390,7 @@
                 name: '第 2 關：【思考大躍進】彈跳乒乓球',
                 timeInfo: '講解2分 / 遊戲6分 / 結算2分',
                 videoFile: 'video_s2.mp4',
-                rule: '桌上放置數個杯子（依距離遠近設定不同分數）。<br>輪流將乒乓球彈地一次後進杯（不可直接空拋）。<br>每人固定 3 顆球，全隊輪完。',
+                rule: '桌上放置數個杯子（依距離遠近設定不同分數）。<br>輪流將乒乓球彈地一次後進杯（不可直接空拋）。<br>每人固定 3 顆球，全隊輪完。<br>(若想嘗試杯口朝上翻也可以)',
                 scoring: '計算 6 分鐘內「進杯對應總分」，總分越高者優勝。'
             },
             s3: {
@@ -970,6 +970,17 @@
         // ==========================================
         // 6. 動態攀升計分與排名核心 (從 2 顆星起跳)
         // ==========================================
+        function getIceCompleteness(team) {
+            if (!team || !team.ice) return 0;
+            let score = 0;
+            if (team.name && team.name.trim() !== '' && team.name !== `第 ${team.id} 小隊`) score++;
+            if (team.slogan && team.slogan.trim() !== '') score++;
+            if (team.ice.c1) score++;
+            if (team.ice.c2) score++;
+            if (team.ice.c3) score++;
+            return score;
+        }
+
         function calculateAllRankings() {
             const teamIds = Object.keys(appData).map(Number);
             const stationResults = {};
@@ -1008,7 +1019,10 @@
                 });
             }
 
-            rankStation('ice', t => t.ice ? t.ice.timeSec : null, (a, b) => a - b);
+            rankStation('ice', t => t.ice ? { completeness: getIceCompleteness(t), timeSec: t.ice.timeSec } : null, (a, b) => {
+                if (b.completeness !== a.completeness) return b.completeness - a.completeness;
+                return a.timeSec - b.timeSec;
+            });
             rankStation('s1', t => t.s1 ? t.s1.count : null, (a, b) => b - a);
             rankStation('s2', t => t.s2 ? t.s2.score : null, (a, b) => b - a);
             rankStation('s3', t => t.s3 ? t.s3.score : null, (a, b) => b - a);
@@ -1088,7 +1102,24 @@
                         <td class="px-3 py-1.5">
                             <div class="font-extrabold text-white text-sm md:text-base">第 ${t.id} 隊 <span class="text-amber-300">${t.name !== `第 ${t.id} 小隊` ? `(${t.name})` : ''}</span></div>
                         </td>
-                        ${cell(t.ice ? formatSecDisplay(t.ice.timeSec) : '-', d.ice)}
+                        ${(() => {
+                            if (!t.ice || !d.ice || d.ice.points === 0) {
+                                return `<td class="px-2 py-1.5 text-center text-emerald-700 text-xs md:text-sm">-</td>`;
+                            }
+                            const comp = getIceCompleteness(t);
+                            const badgeCls = comp === 5
+                                ? 'bg-emerald-900/90 text-emerald-300 border border-emerald-600/60'
+                                : 'bg-amber-900/90 text-amber-300 border border-amber-500/60';
+                            return `
+                                <td class="px-2 py-1.5 text-center leading-tight">
+                                    <div class="text-sm md:text-base font-black text-amber-300 tabular-nums">+${d.ice.points}⭐</div>
+                                    <div class="text-[11px] text-emerald-200/80 font-mono flex items-center justify-center gap-1 mt-0.5">
+                                        <span class="px-1 rounded text-[10px] font-bold ${badgeCls}">${comp}/5</span>
+                                        <span>${formatSecDisplay(t.ice.timeSec)}</span>
+                                    </div>
+                                </td>
+                            `;
+                        })()}
                         ${cell(t.s1 ? `${t.s1.count}個` : '-', d.s1)}
                         ${cell(t.s2 ? `${t.s2.score}分` : '-', d.s2)}
                         ${cell(t.s3 ? `${t.s3.score}分` : '-', d.s3)}
