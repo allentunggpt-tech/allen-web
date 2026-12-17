@@ -139,7 +139,7 @@
                 <div>
                     <h2 class="text-xl md:text-2xl font-black text-amber-300 flex items-center gap-2">🎅 聖誕闖關任務說明與示範影片</h2>
                     <p class="text-sm md:text-base text-emerald-100/95 mt-1">
-                        📸 <strong>共同必做任務：</strong>每關開始前或結束後，全隊需拍攝<strong>「一張團體照（含借位拍照及立體聖誕樹）」</strong>才算完成該關挑戰！
+                        📸 <strong>共同必做任務：</strong>每關開始前或結束後，全隊需拍攝<strong>「一張團體照（含借位拍照及立體聖誕樹）」</strong>，並<strong>齊聲大喊自創隊呼拍下氣勢瞬間</strong>，才算完成該關挑戰！
                     </p>
                 </div>
                 <span class="text-sm md:text-base bg-amber-400/20 text-amber-300 border border-amber-400/40 px-4 py-2 rounded-xl font-bold">
@@ -390,8 +390,8 @@
                 name: '破冰任務：報到與創意隊名',
                 timeInfo: '14:00 前完成',
                 videoFile: 'video_ice.mp4',
-                rule: '全員到齊後開始計時，限時完成三件事：<br>1.想好創意隊名。<br>2.設計簡短有氣勢的隊呼。<br>3.找出全隊 3 個非外觀/性別共同點。<br>依「完成完整度」優先，同分再比時間。',
-                scoring: '先比任務完整度（隊名＋隊呼＋3 個共同點，滿分 5 項），完整度相同時再比花費時間（越短越好）。'
+                rule: '全員到齊後開始計時，限時完成五件事：<br>1.想好創意隊名。<br>2.設計簡短有氣勢的隊呼。<br>3.找出全隊 3 個非外觀/性別共同點。<br>4.選出隊長（帶領團隊與協調作戰）。<br>5.選出攝影手（負責每關合照與紀錄）。<br>依「完成完整度」優先，同分再比時間。',
+                scoring: '先比任務完整度（隊名＋隊呼＋3 個共同點＋隊長＋攝影手，滿分 7 項），完整度相同時再比花費時間（越短越好）。'
             },
             s1: {
                 icon: '🥤',
@@ -456,6 +456,8 @@
                     id: i,
                     name: `第 ${i} 小隊`,
                     slogan: '',
+                    captain: '',
+                    photographer: '',
                     ice: null,
                     s1: null,
                     s2: null,
@@ -567,7 +569,11 @@
         function getStationRecordSummary(team, st) {
             const rec = team[st];
             if (!rec) return null;
-            if (st === 'ice') return `時間 ${formatSecDisplay(rec.timeSec)}（隊名：${team.name}）`;
+            if (st === 'ice') {
+                const cap = team.captain || '未填';
+                const pho = team.photographer || '未填';
+                return `時間 ${formatSecDisplay(rec.timeSec)}（隊名：${team.name} / 隊長：${cap} / 攝影手：${pho}）`;
+            }
             if (st === 's1') return `成功翻正 ${rec.count} 個`;
             if (st === 's2') return `進杯總分 ${rec.score} 分`;
             if (st === 's3') return `最高分 ${rec.score} 分`;
@@ -587,7 +593,6 @@
                 return;
             }
 
-            // 按下後立即顯示載入回饋並防連點
             if (btn) {
                 btn.disabled = true;
                 btn.textContent = '⏳ 更新中...';
@@ -722,16 +727,26 @@
                 html += `
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">創意隊名</label>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">1. 創意隊名</label>
                             <input type="text" id="f-team-name" value="${team.name === `第 ${teamId} 小隊` ? '' : team.name}" placeholder="輸入創意隊名" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
                         </div>
                         <div>
-                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">團隊隊呼</label>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">2. 團隊隊呼</label>
                             <input type="text" id="f-team-slogan" value="${team.slogan || ''}" placeholder="輸入簡短隊呼" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
                         </div>
                     </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">4. 選出隊長（姓名）</label>
+                            <input type="text" id="f-team-captain" value="${team.captain || ''}" placeholder="輸入隊長姓名" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-emerald-200 mb-1.5">5. 選出攝影手（姓名）</label>
+                            <input type="text" id="f-team-photographer" value="${team.photographer || ''}" placeholder="輸入攝影手姓名" class="w-full bg-[#09150e] border border-emerald-700 rounded-xl px-4 py-3 text-base text-white">
+                        </div>
+                    </div>
                     <div class="bg-[#09150e] border border-emerald-800/60 p-4 rounded-xl space-y-2.5">
-                        <div class="text-sm font-bold text-emerald-200 mb-2">全隊 3 個非外觀/性別共同點檢核：</div>
+                        <div class="text-sm font-bold text-emerald-200 mb-2">3. 全隊 3 個非外觀/性別共同點檢核：</div>
                         <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c1" ${d.c1 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 1 已確認</label>
                         <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c2" ${d.c2 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 2 已確認</label>
                         <label class="flex items-center gap-2.5 text-base cursor-pointer"><input type="checkbox" id="f-c3" ${d.c3 ? 'checked' : ''} class="w-5 h-5 accent-amber-400"> 共同點 3 已確認</label>
@@ -1002,7 +1017,7 @@
             if (existingSummary && !overwriteConfirmPending) {
                 overwriteConfirmPending = true;
                 submitBtn.className = 'w-full sm:w-auto bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white px-8 py-3.5 rounded-xl font-extrabold text-base transition shadow-lg animate-bounce';
-                submitBtn.textContent = `⚠️ 第 ${teamId} 隊已有成績 (${existingSummary})！再點一次確認覆蓋`;
+                submitBtn.textContent = `⚠️ 第 ${teamId} 隊已有成績！再點一次確認覆蓋`;
                 feedbackEl.className = 'text-sm md:text-base font-bold text-amber-300';
                 feedbackEl.textContent = '⚠️ 偵測到重複登錄，請確認隊伍無誤後於 6 秒內再按一次按鈕覆蓋！';
                 clearTimeout(overwriteConfirmTimer);
@@ -1018,6 +1033,8 @@
             if (st === 'ice') {
                 const name = document.getElementById('f-team-name').value.trim();
                 const slogan = document.getElementById('f-team-slogan').value.trim();
+                const captain = document.getElementById('f-team-captain').value.trim();
+                const photographer = document.getElementById('f-team-photographer').value.trim();
                 const c1 = document.getElementById('f-c1').checked;
                 const c2 = document.getElementById('f-c2').checked;
                 const c3 = document.getElementById('f-c3').checked;
@@ -1031,7 +1048,9 @@
                 }
                 if (name) team.name = name;
                 team.slogan = slogan;
-                team.ice = { timeSec, c1, c2, c3 };
+                team.captain = captain;
+                team.photographer = photographer;
+                team.ice = { timeSec, c1, c2, c3, captain, photographer };
                 initTeamSelect();
                 document.getElementById('select-team').value = teamId;
             } else if (st === 's1' || st === 's4' || st === 's6') {
@@ -1089,6 +1108,8 @@
             if (team.ice.c1) score++;
             if (team.ice.c2) score++;
             if (team.ice.c3) score++;
+            if (team.captain && team.captain.trim() !== '') score++;
+            if (team.photographer && team.photographer.trim() !== '') score++;
             return score;
         }
 
@@ -1217,14 +1238,14 @@
                                 return `<td class="px-2 py-1.5 text-center text-emerald-700 text-xs md:text-sm">-</td>`;
                             }
                             const comp = getIceCompleteness(t);
-                            const badgeCls = comp === 5
+                            const badgeCls = comp === 7
                                 ? 'bg-emerald-900/90 text-emerald-300 border border-emerald-600/60'
                                 : 'bg-amber-900/90 text-amber-300 border border-amber-500/60';
                             return `
                                 <td class="px-2 py-1.5 text-center leading-tight">
                                     <div class="text-sm md:text-base font-black text-amber-300 tabular-nums">+${d.ice.points}⭐</div>
                                     <div class="text-[11px] text-emerald-200/80 font-mono flex items-center justify-center gap-1 mt-0.5">
-                                        <span class="px-1 rounded text-[10px] font-bold ${badgeCls}">${comp}/5</span>
+                                        <span class="px-1 rounded text-[10px] font-bold ${badgeCls}">${comp}/7</span>
                                         <span>${formatSecDisplay(t.ice.timeSec)}</span>
                                     </div>
                                 </td>
@@ -1407,7 +1428,9 @@
                     id: i,
                     name: names[i - 1],
                     slogan: '聖誕快樂！拿下第一名！',
-                    ice: { timeSec: Math.floor(Math.random() * 240) + 60, c1: true, c2: true, c3: true },
+                    captain: `隊長${i}`,
+                    photographer: `攝影手${i}`,
+                    ice: { timeSec: Math.floor(Math.random() * 240) + 60, c1: true, c2: true, c3: true, captain: `隊長${i}`, photographer: `攝影手${i}` },
                     s1: { count: Math.floor(Math.random() * 15) + 5 },
                     s2: { score: (Math.floor(Math.random() * 15) + 1) * 10 },
                     s3: { score: Math.floor(Math.random() * 6000) + 3000 },
@@ -1517,6 +1540,16 @@
                             <input type="text" id="adm-team-slogan" value="${team.slogan || ''}" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-sm text-white">
                         </div>
                     </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">隊長姓名</label>
+                            <input type="text" id="adm-team-captain" value="${team.captain || ''}" placeholder="輸入隊長姓名" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-200 mb-1">攝影手姓名</label>
+                            <input type="text" id="adm-team-photographer" value="${team.photographer || ''}" placeholder="輸入攝影手姓名" class="w-full bg-[#102318] border border-emerald-700 rounded-lg px-3 py-2 text-sm text-white">
+                        </div>
+                    </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-emerald-200 mb-1">花費時間（分）</label>
@@ -1575,6 +1608,8 @@
             if (st === 'ice') {
                 const name = document.getElementById('adm-team-name').value.trim();
                 const slogan = document.getElementById('adm-team-slogan').value.trim();
+                const captain = document.getElementById('adm-team-captain').value.trim();
+                const photographer = document.getElementById('adm-team-photographer').value.trim();
                 const m = parseFloat(document.getElementById('adm-min').value || 0);
                 const s = parseFloat(document.getElementById('adm-sec').value || 0);
                 const timeSec = m * 60 + s;
@@ -1585,7 +1620,9 @@
                 }
                 team.name = name || `第 ${teamId} 小隊`;
                 team.slogan = slogan;
-                team.ice = { timeSec, c1: true, c2: true, c3: true };
+                team.captain = captain;
+                team.photographer = photographer;
+                team.ice = { timeSec, c1: true, c2: true, c3: true, captain, photographer };
             } else if (st === 's1' || st === 's4' || st === 's6') {
                 team[st] = { count: parseInt(document.getElementById('adm-count').value || 0) };
             } else if (st === 's2') {
@@ -1649,6 +1686,8 @@
             if (st === 'ice') {
                 team.name = `第 ${teamId} 小隊`;
                 team.slogan = '';
+                team.captain = '';
+                team.photographer = '';
             }
 
             saveData();
