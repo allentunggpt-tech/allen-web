@@ -219,7 +219,7 @@
                     </div>
                 </div>
 
-                <!-- 右側：動態成績登錄表單 -->
+                <!-- 右側：動態成績登錄表單 + 破冰任務專屬集合名單 -->
                 <div class="lg:col-span-7 bg-[#12281c]/95 border border-emerald-800/70 p-6 md:p-8 rounded-2xl flex flex-col justify-between shadow-lg">
                     <div id="station-form-container" class="space-y-6">
                         <!-- JS 依關卡動態渲染輸入介面 -->
@@ -230,6 +230,21 @@
                         <button onclick="submitStationScore()" id="btn-submit-score" class="w-full sm:w-auto bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 px-8 py-3.5 rounded-xl font-extrabold text-base transition shadow-lg active:scale-95">
                             🎁 儲存並上傳聖誕星成績
                         </button>
+                    </div>
+
+                    <!-- 破冰任務專屬：各隊已報到集合名單 -->
+                    <div id="ice-team-members-panel" class="hidden mt-6 pt-5 border-t border-amber-500/30 space-y-3">
+                        <div class="flex flex-wrap justify-between items-center gap-2">
+                            <h4 class="text-base font-extrabold text-amber-300 flex items-center gap-2">
+                                👥 本隊已報到集合名單 <span id="ice-members-count" class="bg-blue-950 border border-amber-400/60 text-white text-xs px-2.5 py-0.5 rounded-full">0 人</span>
+                            </h4>
+                            <button type="button" onclick="fetchTeamMembersFromCloud(true)" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold transition">
+                                ↻ 重新整理名單
+                            </button>
+                        </div>
+                        <div id="ice-team-members-list" class="bg-[#09150e] border border-emerald-800/70 rounded-xl overflow-x-auto">
+                            <div class="p-4 text-center text-sm text-emerald-200/70">載入名單中...</div>
+                        </div>
                     </div>
                 </div>
 
@@ -452,6 +467,7 @@
 
         let appData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || createInitialData();
         let gasUrl = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+        let cloudMembersCache = [];
         let currentIntroStage = 'ice';
         let isSettingsUnlocked = false;
         let clearConfirmPending = false;
@@ -516,7 +532,7 @@
         }
 
         // ==========================================
-        // 5. 關主登錄台動態介面 (含防誤覆蓋機制)
+        // 5. 關主登錄台動態介面 (含防誤覆蓋機制 + 分隊集合名單)
         // ==========================================
         function initTeamSelect() {
             ['select-team', 'admin-edit-team'].forEach(selId => {
@@ -558,14 +574,79 @@
             return '已登錄';
         }
 
+        async function fetchTeamMembersFromCloud(forceRender = false) {
+            if (!gasUrl) {
+                renderIceTeamMembers();
+                return;
+            }
+            try {
+                const sep = gasUrl.includes('?') ? '&' : '?';
+                const res = await fetch(`${gasUrl}${sep}action=getMembers&t=${Date.now()}`, { cache: 'no-store' });
+                const json = await res.json();
+                if (json && Array.isArray(json.members)) {
+                    cloudMembersCache = json.members;
+                }
+            } catch (e) {
+                console.warn('讀取分隊名單失敗:', e);
+            }
+            if (forceRender || document.getElementById('select-station').value === 'ice') {
+                renderIceTeamMembers();
+            }
+        }
+
+        function renderIceTeamMembers() {
+            const panel = document.getElementById('ice-team-members-panel');
+            const st = document.getElementById('select-station').value;
+            if (!panel) return;
+            if (st !== 'ice') {
+                panel.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+
+            const teamId = String(document.getElementById('select-team').value);
+            const listEl = document.getElementById('ice-team-members-list');
+            const countEl = document.getElementById('ice-members-count');
+            const teamMembers = cloudMembersCache.filter(m => String(m.team) === teamId);
+
+            countEl.textContent = `${teamMembers.length} 人`;
+            if (!teamMembers.length) {
+                listEl.innerHTML = `<div class="p-4 text-center text-sm text-emerald-200/70">目前第 ${teamId} 隊尚無報到同步名單</div>`;
+                return;
+            }
+
+            listEl.innerHTML = `
+                <table class="min-w-full divide-y divide-emerald-900/70 text-xs md:text-sm">
+                    <thead class="bg-[#102318] text-amber-300">
+                        <tr>
+                            <th class="px-3 py-2 text-center">#</th>
+                            <th class="px-3 py-2 text-left">部門</th>
+                            <th class="px-3 py-2 text-left">工號</th>
+                            <th class="px-3 py-2 text-left">姓名</th>
+                            <th class="px-3 py-2 text-right">報到時間</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-emerald-900/50">
+                        ${teamMembers.map((m, idx) => `
+                            <tr class="hover:bg-emerald-900/25">
+                                <td class="px-3 py-2 text-center text-emerald-500 font-bold">${idx + 1}</td>
+                                <td class="px-3 py-2 text-emerald-200">${m.dept}</td>
+                                <td class="px-3 py-2 font-mono font-bold text-amber-300">${m.empId}</td>
+                                <td class="px-3 py-2 font-bold text-white">${m.name}</td>
+                                <td class="px-3 py-2 text-right text-emerald-400/80 font-mono text-xs">${m.checkInTime || '-'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
         async function onStationChange() {
             resetOverwriteGuard();
             const st = document.getElementById('select-station').value;
             document.getElementById('station-rule-box').innerHTML = STATION_META[st].rule;
             document.getElementById('stand-test-box').classList.toggle('hidden', st !== 's5');
-            // 立即渲染右側輸入表單（秒開不卡頓）
             loadTeamStationData();
-            // 改在背景同步雲端最新狀態，若有更新再無縫刷新
             if (gasUrl) {
                 syncFromCloud(false).then(() => {
                     if (!overwriteConfirmPending) loadTeamStationData();
@@ -697,6 +778,8 @@
             }
 
             container.innerHTML = html;
+            renderIceTeamMembers();
+            if (st === 'ice') fetchTeamMembersFromCloud(true);
         }
 
         // ==========================================
@@ -875,7 +958,6 @@
             const feedbackEl = document.getElementById('form-feedback');
             const submitBtn = document.getElementById('btn-submit-score');
 
-            // 第一次點擊前先同步雲端最新狀態，確認是否有其他關主剛上傳過此隊此關
             if (!overwriteConfirmPending && gasUrl) {
                 submitBtn.disabled = true;
                 submitBtn.textContent = '⏳ 檢查雲端紀錄中...';
@@ -886,7 +968,6 @@
             const team = appData[teamId];
             const existingSummary = getStationRecordSummary(team, st);
 
-            // 若該隊該關已有成績，觸發二次確認防呆
             if (existingSummary && !overwriteConfirmPending) {
                 overwriteConfirmPending = true;
                 submitBtn.className = 'w-full sm:w-auto bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white px-8 py-3.5 rounded-xl font-extrabold text-base transition shadow-lg animate-bounce';
@@ -943,7 +1024,6 @@
                 return;
             }
 
-            // 正式寫入 Google Apps Script 並驗證結果
             submitBtn.disabled = true;
             submitBtn.textContent = '⏳ 正在寫入雲端資料庫...';
             feedbackEl.className = 'text-sm md:text-base font-bold text-amber-300';
@@ -1008,7 +1088,6 @@
                     if (idx > 0 && compareFn(item.val, valid[idx - 1].val) !== 0) {
                         currentRank = idx + 1;
                     }
-                    // 最早登錄成績的隊伍從 2 顆星 (index 11) 開始，隨完賽隊數增加往上攀升
                     const pointIndex = Math.min(11, (12 - completedCount) + (currentRank - 1));
                     const pts = RANK_POINTS_B[pointIndex] || 0;
                     stationResults[stKey][item.id] = { rank: currentRank, points: pts };
@@ -1158,7 +1237,6 @@
                 return;
             }
             try {
-                // 加入時間戳記參數避免瀏覽器或 GitHub Pages 快取 GET 請求
                 const fetchUrl = gasUrl + (gasUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
                 const res = await fetch(fetchUrl, { cache: 'no-store' });
                 const text = await res.text();
@@ -1172,7 +1250,6 @@
                     appData = cloudData;
                     saveData();
                 } else {
-                    // 若雲端 A1 為空白或已被清空，則同步將本機重設為 12 隊初始空白狀態
                     appData = createInitialData();
                     saveData();
                 }
@@ -1187,12 +1264,10 @@
             }
         }
 
-        // 統一可靠的 GAS 寫入與驗證函式（支援 POST + GET 雙通道備援）
         async function postToGas(payloadObj) {
             if (!gasUrl) return false;
             const bodyStr = JSON.stringify(payloadObj);
 
-            // 方式 1：標準 CORS POST（text/plain 避免觸發 OPTIONS 預檢，可讀取 GAS 回傳 JSON）
             try {
                 const res = await fetch(gasUrl, {
                     method: 'POST',
@@ -1215,7 +1290,6 @@
                 console.warn('標準 POST 受限，切換為 GET 參數通道寫入...', e);
             }
 
-            // 方式 2：透過 GET 查詢參數寫入（100% 避開跨網域 POST 重導向遺失 body 的問題）
             try {
                 const sep = gasUrl.includes('?') ? '&' : '?';
                 const writeUrl = `${gasUrl}${sep}writePayload=${encodeURIComponent(bodyStr)}&t=${Date.now()}`;
@@ -1231,7 +1305,6 @@
                 console.warn('GET 參數通道寫入失敗，嘗試最後 no-cors 備援...', errGet);
             }
 
-            // 方式 3：no-cors 備援發送 ＋ 讀取試算表驗證
             try {
                 await fetch(gasUrl, {
                     method: 'POST',
@@ -1318,7 +1391,6 @@
             switchTab('board');
         }
 
-        // 將全部 12 隊資料依序同步至雲端資料庫（避免併發請求被 Google Apps Script 漏單）
         async function syncAllTeamsToCloud(isReset = false, onProgress = null) {
             if (!gasUrl) return;
             try {
