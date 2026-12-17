@@ -235,14 +235,17 @@
                     <!-- 破冰任務專屬：各隊已報到集合名單 -->
                     <div id="ice-team-members-panel" class="hidden mt-6 pt-5 border-t border-amber-500/30 space-y-3">
                         <div class="flex flex-wrap justify-between items-center gap-2">
-                            <h4 class="text-base font-extrabold text-amber-300 flex items-center gap-2">
-                                👥 本隊已報到集合名單 <span id="ice-members-count" class="bg-blue-950 border border-amber-400/60 text-white text-xs px-2.5 py-0.5 rounded-full">0 人</span>
-                            </h4>
-                            <button type="button" onclick="fetchTeamMembersFromCloud(true)" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold transition">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h4 class="text-base font-extrabold text-amber-300 flex items-center gap-2">
+                                    👥 本隊已報到集合名單 <span id="ice-members-count" class="bg-blue-950 border border-amber-400/60 text-white text-xs px-2.5 py-0.5 rounded-full">0 人</span>
+                                </h4>
+                                <span id="ice-members-updated" class="text-[11px] text-emerald-300/75 font-mono"></span>
+                            </div>
+                            <button type="button" id="btn-refresh-members" onclick="fetchTeamMembersFromCloud(true)" class="text-xs bg-emerald-800 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-wait text-white px-3.5 py-1.5 rounded-lg font-bold transition min-w-[110px]">
                                 ↻ 重新整理名單
                             </button>
                         </div>
-                        <div id="ice-team-members-list" class="bg-[#09150e] border border-emerald-800/70 rounded-xl overflow-x-auto">
+                        <div id="ice-team-members-list" class="bg-[#09150e] border border-emerald-800/70 rounded-xl overflow-x-auto transition-opacity duration-200">
                             <div class="p-4 text-center text-sm text-emerald-200/70">載入名單中...</div>
                         </div>
                     </div>
@@ -396,7 +399,7 @@
                 name: '第 1 關：【翻轉未來】翻杯子 Flip Cup',
                 timeInfo: '講解2分 / 遊戲6分 / 結算2分',
                 videoFile: 'video_s1.mp4',
-                rule: '遊戲時間 6 分鐘不間斷進行。<br>全隊排隊依序上場，<br>桌面放一個杯口朝下的杯子。<br>每個人只能翻 3 次，3 次後換下一位。<br>有翻成功則累積一顆聖誕星！',
+                rule: '遊戲時間 6 分鐘不間斷進行。<br>全隊排隊依序上場，<br>桌面放一個杯口朝下的杯子。<br>每個人只能翻 3 次，3 次後換下一位。<br>有翻成功則累積一顆聖誕星！<br>(若想嘗試杯口朝上翻也可以)',
                 scoring: '統計 6 分鐘內成功翻正的總數量，數量越多排名越高。'
             },
             s2: {
@@ -405,7 +408,7 @@
                 name: '第 2 關：【思考大躍進】彈跳乒乓球',
                 timeInfo: '講解2分 / 遊戲6分 / 結算2分',
                 videoFile: 'video_s2.mp4',
-                rule: '桌上放置數個杯子（依距離遠近設定不同分數）。<br>輪流將乒乓球彈地一次後進杯（不可直接空拋）。<br>每人固定 3 顆球，全隊輪完。<br>(若想嘗試杯口朝上翻也可以)',
+                rule: '桌上放置數個杯子（依距離遠近設定不同分數）。<br>輪流將乒乓球彈地一次後進杯（不可直接空拋）。<br>每人固定 3 顆球，全隊輪完。<br>',
                 scoring: '計算 6 分鐘內「進杯對應總分」，總分越高者優勝。'
             },
             s3: {
@@ -575,20 +578,48 @@
         }
 
         async function fetchTeamMembersFromCloud(forceRender = false) {
+            const btn = document.getElementById('btn-refresh-members');
+            const listEl = document.getElementById('ice-team-members-list');
+            const updatedEl = document.getElementById('ice-members-updated');
+
             if (!gasUrl) {
                 renderIceTeamMembers();
                 return;
             }
+
+            // 按下後立即顯示載入回饋並防連點
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ 更新中...';
+            }
+            if (listEl) listEl.classList.add('opacity-60');
+
+            let success = false;
             try {
                 const sep = gasUrl.includes('?') ? '&' : '?';
                 const res = await fetch(`${gasUrl}${sep}action=getMembers&t=${Date.now()}`, { cache: 'no-store' });
                 const json = await res.json();
                 if (json && Array.isArray(json.members)) {
                     cloudMembersCache = json.members;
+                    success = true;
                 }
             } catch (e) {
                 console.warn('讀取分隊名單失敗:', e);
+            } finally {
+                if (listEl) listEl.classList.remove('opacity-60');
+                if (success && updatedEl) {
+                    const nowStr = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+                    updatedEl.textContent = `最後更新：${nowStr}`;
+                }
+                if (btn) {
+                    btn.textContent = success ? '✅ 已更新' : '⚠️ 更新失敗';
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.textContent = '↻ 重新整理名單';
+                    }, 1500);
+                }
             }
+
             if (forceRender || document.getElementById('select-station').value === 'ice') {
                 renderIceTeamMembers();
             }
