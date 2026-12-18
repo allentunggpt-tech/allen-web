@@ -1391,12 +1391,17 @@
 
             const summary = teamIds.map(id => {
                 let totalPoints = 0;
+                const stationPoints = [];
                 ['ice', 's1', 's2', 's3', 's4', 's5', 's6'].forEach(k => {
-                    totalPoints += stationResults[k][id].points;
+                    const pts = stationResults[k][id].points;
+                    totalPoints += pts;
+                    stationPoints.push(pts);
                 });
+                const minPoint = Math.min(...stationPoints);
                 return {
                     team: appData[id],
                     totalPoints,
+                    minPoint,
                     details: {
                         ice: stationResults.ice[id],
                         s1: stationResults.s1[id],
@@ -1409,7 +1414,12 @@
                 };
             });
 
-            summary.sort((a, b) => b.totalPoints - a.totalPoints || a.team.id - b.team.id);
+            // 排序規則：1.總聖誕星高者優先 -> 2.同分比單關最低星數（高者優先，墊底低分者排後面） -> 3.隊號小者優先
+            summary.sort((a, b) =>
+                b.totalPoints - a.totalPoints ||
+                b.minPoint - a.minPoint ||
+                a.team.id - b.team.id
+            );
             return summary;
         }
 
